@@ -57,6 +57,10 @@
       this.shakeMag = 0;
       this.respawnLockTimer = 0;
       this._dragTarget = null;
+      this.coachVisible = true;
+      this.hasRotatedRotor = false;
+      this.hasAlignedRotor = false;
+      this._tutorialFinishTimer = 0;
       this.activeInteraction = {
         label: "",
         angleText: "",
@@ -98,6 +102,7 @@
         onBackToTitle: () => this.goToTitle(),
         onResetProgress: () => this.resetProgress(),
         onToggleMute: () => this.toggleMute(),
+        onToggleCoach: () => this.toggleCoach(),
         onSetVolume: (v) => this.setVolume(v),
         onSetParticles: (d) => this.setParticles(d),
         onToggleShake: () => this.toggleShake(),
@@ -172,6 +177,10 @@
       this.shakeMag = 0;
       this.respawnLockTimer = 0;
       this._dragTarget = null;
+      this._tutorialFinishTimer = 0;
+      this.hasRotatedRotor = false;
+      this.hasAlignedRotor = false;
+      this.coachVisible = !!this.levelState.level.isTutorial;
       this.activeInteraction.timer = 0;
 
       Cryo.Particles.resetForLevel(this.levelState, this.player);
@@ -300,6 +309,10 @@
       this.save.showHints = this.save.showHints === false;
       persistSave(this.save);
       Cryo.UI.syncSettingsUI(this.save);
+    }
+
+    toggleCoach() {
+      this.coachVisible = !this.coachVisible;
     }
 
     resetProgress() {
@@ -471,6 +484,7 @@
 
     _applyRotorRotation(r, deltaRad, sourceLabel) {
       const prevAligned = r.aligned;
+      this.hasRotatedRotor = true;
       r.rotorAngle += deltaRad;
       r.angleDeg = this._normalizeDeg((r.rotorAngle * 180) / Math.PI);
       r.manualSpinVel = Math.max(-14, Math.min(14, deltaRad * 26));
@@ -504,6 +518,7 @@
       }
 
       if (r.aligned && !prevAligned && !r.completed) {
+        this.hasAlignedRotor = true;
         Cryo.Audio.playAlignedChime();
         Cryo.Particles.spawnRing(hubX, hubY, 48, "#5eead4", 0.34, 3);
       }
@@ -984,12 +999,25 @@
             });
           }
           Cryo.UI.showToast(
-            "ALL TOWER GAUGES AT TARGET — AIRLOCK ENERGIZED",
+            this.levelState.level.isTutorial
+              ? "TUTORIAL BALANCED — CALIBRATION COMPLETE!"
+              : "ALL TOWER GAUGES AT TARGET — AIRLOCK ENERGIZED",
             3200
           );
+          if (this.levelState.level.isTutorial) {
+            this._tutorialFinishTimer = 0.85;
+          }
         }
       } else if (!allReached) {
         this.levelState.allTargetTimer = 0;
+      }
+
+      // Smoothly display Victory / Level Complete modal right after tutorial balance
+      if (this._tutorialFinishTimer > 0) {
+        this._tutorialFinishTimer -= dt;
+        if (this._tutorialFinishTimer <= 0) {
+          this._completeLevel();
+        }
       }
 
       // Update dynamic wind audio bed
@@ -1053,6 +1081,18 @@
       // System hotkeys
       const sys = Cryo.Controls.consumeSystemActions();
       if (sys.mute) this.toggleMute();
+      if (sys.hints && this.state === Cryo.Config.STATE.PLAYING) {
+        this.toggleCoach();
+      }
+      if (
+        sys.next &&
+        (this.state === Cryo.Config.STATE.LEVEL_COMPLETE ||
+          (this.state === Cryo.Config.STATE.PLAYING &&
+            this.levelState.allTargetsAnnounced))
+      ) {
+        this.nextLevel();
+        return;
+      }
       if (sys.pause) {
         const S = Cryo.Config.STATE;
         if (this.state === S.PLAYING || this.state === S.PAUSED) {
@@ -1143,6 +1183,13 @@
       Cryo.Particles.update(dt, this.worldTime, this.levelState, this.player);
       this._updateCamera(dt);
       Cryo.UI.updateHud(this.levelState, this.player, this.elapsedTime, this.activeInteraction);
+      Cryo.UI.updateRotorCoach(
+        this.levelState,
+        this.player,
+        this.coachVisible,
+        this.hasRotatedRotor,
+        this.hasAlignedRotor
+      );
     }
 
     _loop(timestamp) {

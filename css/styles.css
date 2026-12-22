@@ -518,6 +518,271 @@ body {
   transform: scale(0.95);
 }
 
+/* Interactive Live Rotor Adjustment Coach */
+.hud-rotor-coach {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  align-self: start;
+  width: 236px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+  animation: panelEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.coach-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.coach-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--brass);
+}
+
+.coach-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.coach-close:hover {
+  color: var(--ice-bright);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.coach-message {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ice-bright);
+}
+
+.coach-direction {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(8, 28, 46, 0.85);
+  border: 1px solid rgba(103, 232, 249, 0.32);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ice-cyan);
+}
+
+.coach-direction.aligned {
+  border-color: rgba(94, 234, 212, 0.7);
+  color: var(--aurora-green);
+}
+
+.coach-arrow {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.coach-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid rgba(148, 224, 245, 0.14);
+  padding-top: 7px;
+}
+
+.coach-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.coach-step .cs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(148, 224, 245, 0.45);
+  flex-shrink: 0;
+}
+
+.coach-step.done {
+  color: #99f6e4;
+}
+
+.coach-step.done .cs-dot {
+  background: var(--aurora-green);
+  border-color: #ccfbf1;
+  box-shadow: 0 0 7px rgba(94, 234, 212, 0.8);
+}
+
+/* Victory Detection Banner (All Wind Gauges Balanced) */
+.hud-balanced-banner {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-self: center;
+  align-self: end;
+  margin-bottom: 58px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(5, 28, 36, 0.92);
+  border: 1.5px solid #5eead4;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 24px rgba(45, 212, 191, 0.32);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: auto;
+  animation: panelEnter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.balanced-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.balanced-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #5eead4;
+  box-shadow: 0 0 12px #5eead4;
+  animation: livePulse 1.5s ease-in-out infinite;
+}
+
+.balanced-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ccfbf1;
+}
+
+.balanced-sub {
+  font-size: 11px;
+  color: #99f6e4;
+  opacity: 0.85;
+}
+
+.balanced-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Interactive Mini-Rotor Sandbox inside Instructions */
+.inst-sandbox {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: rgba(6, 22, 38, 0.88);
+  border: 1px solid rgba(103, 232, 249, 0.38);
+}
+
+.sandbox-canvas-wrap {
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#inst-rotor-canvas {
+  width: 128px;
+  height: 128px;
+  cursor: grab;
+  border-radius: 50%;
+}
+
+#inst-rotor-canvas:active {
+  cursor: grabbing;
+}
+
+.sandbox-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sandbox-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.sandbox-stats strong {
+  color: var(--ice-bright);
+}
+
+.sandbox-state {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.sandbox-state.ok {
+  color: #5eead4;
+}
+
+.sandbox-track {
+  position: relative;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.sandbox-fill {
+  height: 100%;
+  width: 30%;
+  border-radius: 99px;
+  background: #38bdf8;
+  transition: width 80ms linear, background 150ms ease;
+}
+
+.sandbox-fill.ok {
+  background: #2dd4bf;
+  box-shadow: 0 0 9px rgba(45, 212, 191, 0.7);
+}
+
+.sandbox-mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #fef3c7;
+  box-shadow: 0 0 5px rgba(254, 243, 199, 0.9);
+}
+
+.sandbox-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.modal-actions-wrap {
+  flex-wrap: wrap;
+}
+
 /* Live Rotor / Valve Interaction Telemetry Pill */
 .hud-interaction {
   grid-column: 1 / -1;

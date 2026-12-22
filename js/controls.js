@@ -33,6 +33,8 @@
       this.pausePressed = false;
       this.restartPressed = false;
       this.mutePressed = false;
+      this.hintsPressed = false;
+      this.nextPressed = false;
 
       // Mouse / pointer state for interactive rotors & valves
       this.mouse = {
@@ -70,6 +72,10 @@
             this.restartPressed = true;
           } else if (code === "KeyM") {
             this.mutePressed = true;
+          } else if (code === "KeyH") {
+            this.hintsPressed = true;
+          } else if (code === "KeyN") {
+            this.nextPressed = true;
           }
         }
 
@@ -273,11 +279,15 @@
       const actions = {
         pause: this.pausePressed,
         restart: this.restartPressed,
-        mute: this.mutePressed
+        mute: this.mutePressed,
+        hints: this.hintsPressed,
+        next: this.nextPressed
       };
       this.pausePressed = false;
       this.restartPressed = false;
       this.mutePressed = false;
+      this.hintsPressed = false;
+      this.nextPressed = false;
       return actions;
     }
   }

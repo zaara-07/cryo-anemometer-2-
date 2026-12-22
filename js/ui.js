@@ -67,6 +67,21 @@
         interAngle: byId("hud-inter-angle"),
         interStatus: byId("hud-inter-status"),
         toast: byId("hud-toast"),
+        rotorCoach: byId("hud-rotor-coach"),
+        coachMessage: byId("coach-message"),
+        coachDirection: byId("coach-direction"),
+        coachArrow: byId("coach-arrow"),
+        coachDirText: byId("coach-dir-text"),
+        coachStepRotate: byId("coach-step-rotate"),
+        coachStepAlign: byId("coach-step-align"),
+        coachStepBalance: byId("coach-step-balance"),
+        balancedBanner: byId("hud-balanced-banner"),
+
+        instRotorCanvas: byId("inst-rotor-canvas"),
+        instRotorDeg: byId("inst-rotor-deg"),
+        instRotorMs: byId("inst-rotor-ms"),
+        instRotorState: byId("inst-rotor-state"),
+        instRotorFill: byId("inst-rotor-fill"),
 
         volWaves: byId("icon-vol-waves"),
         volMute1: byId("icon-vol-mute"),
@@ -167,6 +182,12 @@
         callbacks.onResetProgress();
       });
 
+      byId("btn-hints").addEventListener("click", () => callbacks.onToggleCoach());
+      byId("btn-coach-close").addEventListener("click", () => callbacks.onToggleCoach());
+      byId("btn-banner-restart").addEventListener("click", () => callbacks.onRestartLevel());
+      byId("btn-banner-next").addEventListener("click", () => callbacks.onNextLevel());
+      byId("btn-complete-levels").addEventListener("click", () => callbacks.onOpenLevels());
+
       byId("btn-mute").addEventListener("click", () => callbacks.onToggleMute());
       byId("btn-restart").addEventListener("click", () => callbacks.onRestartLevel());
       byId("btn-pause").addEventListener("click", () => callbacks.onTogglePause());
@@ -182,6 +203,138 @@
 
       byId("btn-victory-levels").addEventListener("click", () => callbacks.onOpenLevels());
       byId("btn-victory-replay").addEventListener("click", () => callbacks.onReplayExpedition());
+
+      // Interactive mini-rotor alignment demo inside Instructions
+      this._initInstSandbox(byId("btn-inst-ccw"), byId("btn-inst-cw"));
+    }
+
+    _initInstSandbox(btnCCW, btnCW) {
+      const canvas = this.els.instRotorCanvas;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let deg = 135;
+      const targetDeg = 0;
+      let dragging = false;
+      let lastAng = 0;
+      let moved = false;
+
+      const draw = () => {
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        ctx.clearRect(0, 0, w, h);
+
+        const af = Cryo.Physics.computeRotorAirflow({
+          angleDeg: deg,
+          targetAngle: targetDeg,
+          completed: false,
+          spinBoost: 0
+        });
+        const speedMs = af.speedMult * 20.0;
+        const atTgt = speedMs >= 16.0;
+
+        // Backing disc
+        ctx.fillStyle = "rgba(6, 18, 32, 0.92)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = atTgt ? "#5eead4" : "rgba(103, 232, 249, 0.38)";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Target amber/emerald sweet-spot arc centered at 0° (UP)
+        const span = (24 * Math.PI) / 180;
+        ctx.strokeStyle = af.aligned ? "#5eead4" : "#fbbf24";
+        ctx.lineWidth = af.aligned ? 7 : 5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 44, -Math.PI * 0.5 - span, -Math.PI * 0.5 + span);
+        ctx.stroke();
+
+        // Cup rotor
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((deg * Math.PI) / 180);
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.rotate((k * Math.PI * 2) / 3);
+          ctx.strokeStyle = k === 0 && af.aligned ? "#5eead4" : "#e5b869";
+          ctx.lineWidth = k === 0 ? 3.5 : 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -28);
+          ctx.stroke();
+          ctx.fillStyle = k === 0 ? "#fde68a" : "#67e8f9";
+          ctx.beginPath();
+          ctx.arc(0, -29, k === 0 ? 6.5 : 5, 0, Math.PI * 2);
+          ctx.fill();
+          if (k === 0) {
+            ctx.fillStyle = af.aligned ? "#5eead4" : "#fef3c7";
+            ctx.beginPath();
+            ctx.moveTo(0, -45);
+            ctx.lineTo(-5, -35);
+            ctx.lineTo(5, -35);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sync live demo stats
+        if (this.els.instRotorDeg) this.els.instRotorDeg.textContent = `${Math.round(deg)}°`;
+        if (this.els.instRotorMs) this.els.instRotorMs.textContent = `${speedMs.toFixed(1)} m/s`;
+        if (this.els.instRotorFill) {
+          this.els.instRotorFill.style.width = `${Math.min(100, (speedMs / 22) * 100).toFixed(1)}%`;
+          this.els.instRotorFill.classList.toggle("ok", atTgt);
+        }
+        if (this.els.instRotorState) {
+          this.els.instRotorState.textContent = atTgt ? "ALIGNED ✓" : "MISALIGNED";
+          this.els.instRotorState.classList.toggle("ok", atTgt);
+        }
+      };
+
+      const step = (deltaDeg) => {
+        deg = Cryo.Physics.normalizeDeg(deg + deltaDeg);
+        Cryo.Audio.unlock();
+        Cryo.Audio.playRotorTick(deg / 360);
+        draw();
+      };
+
+      const getAng = (ev) => {
+        const r = canvas.getBoundingClientRect();
+        return Math.atan2(ev.clientY - (r.top + r.height * 0.5), ev.clientX - (r.left + r.width * 0.5));
+      };
+
+      canvas.addEventListener("pointerdown", (ev) => {
+        dragging = true;
+        moved = false;
+        lastAng = getAng(ev);
+        canvas.setPointerCapture(ev.pointerId);
+      });
+      canvas.addEventListener("pointermove", (ev) => {
+        if (!dragging) return;
+        const a = getAng(ev);
+        let d = a - lastAng;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        lastAng = a;
+        if (Math.abs(d) > 0.01) moved = true;
+        deg = Cryo.Physics.normalizeDeg(deg + (d * 180) / Math.PI);
+        draw();
+      });
+      canvas.addEventListener("pointerup", () => {
+        if (dragging && !moved) step(30);
+        dragging = false;
+      });
+      if (btnCCW) btnCCW.addEventListener("click", () => step(-20));
+      if (btnCW) btnCW.addEventListener("click", () => step(20));
+      draw();
     }
 
     showScreen(state) {
@@ -204,6 +357,79 @@
       if (state !== S.SETTINGS && this.els.resetConfirmActions) {
         this.els.resetConfirmActions.classList.add("hidden");
         this.els.resetBtn.classList.remove("hidden");
+      }
+
+      if (state !== S.PLAYING && this.els.balancedBanner) {
+        this.els.balancedBanner.classList.add("hidden");
+      }
+      if (state !== S.PLAYING && this.els.rotorCoach) {
+        this.els.rotorCoach.classList.add("hidden");
+      }
+    }
+
+    updateRotorCoach(levelState, player, coachVisible, hasRotated, hasAligned) {
+      if (!this.els.rotorCoach) return;
+      this.els.rotorCoach.classList.toggle("hidden", !coachVisible);
+
+      if (this.els.balancedBanner) {
+        this.els.balancedBanner.classList.toggle(
+          "hidden",
+          !levelState.allTargetsAnnounced
+        );
+      }
+      if (!coachVisible) return;
+
+      const balancedCount = levelState.relays.filter((r) => r.atTarget || r.completed).length;
+      const total = levelState.relays.length;
+
+      this.els.coachStepRotate.classList.toggle("done", !!hasRotated || balancedCount > 0);
+      this.els.coachStepAlign.classList.toggle("done", !!hasAligned || balancedCount > 0);
+      this.els.coachStepBalance.classList.toggle("done", levelState.allGaugesAtTarget);
+
+      if (levelState.allGaugesAtTarget) {
+        this.els.coachMessage.textContent = "All wind gauges balanced! Enter the airlock or advance below.";
+        this.els.coachDirection.classList.add("aligned");
+        this.els.coachArrow.textContent = "✓";
+        this.els.coachDirText.textContent = `${balancedCount} / ${total} BALANCED`;
+        return;
+      }
+
+      // Pick nearest unbalanced relay to coach the player dynamically
+      const px = player.x + player.w * 0.5;
+      const py = player.y + player.h * 0.5;
+      let focus = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < levelState.relays.length; i++) {
+        const r = levelState.relays[i];
+        if (r.atTarget || r.completed) continue;
+        const d = Math.hypot(r.x - px, r.y - 74 - py);
+        if (d < bestDist) {
+          bestDist = d;
+          focus = r;
+        }
+      }
+
+      if (!focus) return;
+      const err = Cryo.Physics.shortestAngleDiffDeg(focus.targetAngle, focus.angleDeg);
+      const absErr = Math.abs(Math.round(err));
+      const gapMs = Math.max(0, focus.targetMs - (focus.currentSpeedMs || 0));
+
+      if (!focus.aligned) {
+        const turnCW = err < 0;
+        this.els.coachMessage.textContent = `Adjust ${focus.label}: aim golden tip into the amber arc.`;
+        this.els.coachDirection.classList.remove("aligned");
+        this.els.coachArrow.textContent = turnCW ? "↻" : "↺";
+        this.els.coachDirText.textContent = `${turnCW ? "TURN CW (C)" : "TURN CCW (Q)"} · ${absErr}°`;
+      } else if (gapMs > 0.1) {
+        this.els.coachMessage.textContent = `${focus.label} aligned! Open a linked valve or spin to boost speed.`;
+        this.els.coachDirection.classList.remove("aligned");
+        this.els.coachArrow.textContent = "▲";
+        this.els.coachDirText.textContent = `NEED +${gapMs.toFixed(1)} m/s`;
+      } else {
+        this.els.coachMessage.textContent = `${focus.label} balanced! ${total - balancedCount} tower(s) remaining.`;
+        this.els.coachDirection.classList.add("aligned");
+        this.els.coachArrow.textContent = "✓";
+        this.els.coachDirText.textContent = `${balancedCount} / ${total} BALANCED`;
       }
     }
 
@@ -551,7 +777,7 @@
       this.els.completeRpm.textContent = Math.round(stats.peakRpm).toString();
       this.els.completeScore.textContent = stats.score.toLocaleString();
       this.els.completeNewBest.classList.toggle("hidden", !stats.isNewBest);
-      this.els.completeNextBtn.textContent = isLastLevel ? "VIEW SUMMARY →" : "NEXT SECTOR →";
+      this.els.completeNextBtn.textContent = isLastLevel ? "VIEW SUMMARY →" : "NEXT LEVEL →";
     }
 
     showVictory(summary) {
