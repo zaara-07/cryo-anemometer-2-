@@ -466,11 +466,13 @@
       r.rotorAngle += deltaRad;
       r.angleDeg = this._normalizeDeg((r.rotorAngle * 180) / Math.PI);
       r.manualSpinVel = Math.max(-14, Math.min(14, deltaRad * 26));
-      r.feedbackTimer = 1.1;
+      r.spinBoost = Math.min(0.35, (r.spinBoost || 0) + Math.abs(deltaRad) * 0.2);
+      r.feedbackTimer = 1.25;
 
-      // Alignment sweet-spot check (±24° from targetAngle)
-      const diff = Math.abs(this._shortestAngleDiffDeg(r.angleDeg, r.targetAngle));
-      r.aligned = diff <= 24;
+      // Single source of truth for alignment & flow multiplier
+      const af = Cryo.Physics.computeRotorAirflow(r);
+      r.aligned = af.aligned;
+      const flowPct = Math.round(af.speedMult * 100);
 
       // Spawn immediate visual spark at rotating cup tip
       const hubX = r.x;
@@ -503,12 +505,12 @@
         const spinBoost = Math.abs(deltaRad) * (r.aligned ? 0.22 : 0.11);
         r.progress = Math.min(1, r.progress + spinBoost);
         r.feedbackText = r.aligned
-          ? `${Math.round(r.angleDeg)}° ALIGNED`
-          : `${Math.round(r.angleDeg)}°`;
+          ? `${Math.round(r.angleDeg)}° · ${flowPct}% MAX`
+          : `${Math.round(r.angleDeg)}° · ${flowPct}% FLOW`;
         this._recordInteraction(
           `ROTOR ${r.label}`,
           `${Math.round(r.angleDeg)}°`,
-          r.aligned ? "ALIGNED" : sourceLabel || "ROTATING",
+          r.aligned ? `ALIGNED · ${flowPct}%` : `FLOW ${flowPct}%`,
           r.aligned ? "#5eead4" : "#67e8f9"
         );
         if (r.progress >= 1) {
@@ -593,6 +595,7 @@
         r.hovered = false;
         r.feedbackTimer = Math.max(0, r.feedbackTimer - dt);
         r.manualSpinVel *= Math.pow(0.08, dt);
+        r.spinBoost = Math.max(0, (r.spinBoost || 0) - dt * 0.22);
 
         const hubX = r.x;
         const hubY = r.y - 74;

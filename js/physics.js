@@ -1,10 +1,15 @@
 /* ==========================================================================
-   Cryo Anemometer — Wind Field & Rigid-Body Platformer Physics Engine
+   Cryo Anemometer — Unified Airflow Solver & Rigid-Body Physics Engine
+   Consistent puzzle rules govern how cup rotors, manifold valves, and
+   upstream towers control wind direction and speed across every sector.
    ========================================================================== */
 (function (global) {
   "use strict";
 
   const Cryo = (global.Cryo = global.Cryo || {});
+
+  const ALIGN_TOLERANCE_DEG = 24;
+  const WIND_PX_PER_MS = 22;
 
   function clamp(v, min, max) {
     return v < min ? min : v > max ? max : v;
@@ -13,6 +18,14 @@
   function moveTowards(current, target, maxDelta) {
     if (Math.abs(target - current) <= maxDelta) return target;
     return current + Math.sign(target - current) * maxDelta;
+  }
+
+  function normalizeDeg(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  function shortestAngleDiffDeg(a, b) {
+    return ((b - a + 540) % 360) - 180;
   }
 
   function aabbOverlap(a, b) {
@@ -25,17 +38,102 @@
   }
 
   /**
-   * Computes current multiplier and active direction vector for a wind zone.
+   * Computes deterministic airflow contribution from a single cup rotor tower.
+   *
+   * Rules:
+   * - Angle diff Δθ = shortestAngleDiffDeg(angleDeg, targetAngle)
+   * - Alignment score A = max(0, cos(Δθ)) in [0, 1]
+   * - If completed/locked: steady optimal output (1.0x, steer 0°)
+   * - If aligned (|Δθ| <= 24°): full output (1.0x + spinBoost)
+   * - Otherwise: smooth cosine-squared falloff (0.35x .. 1.0x + spinBoost)
+   * - Steering angle smoothly tilts linked tower flow within ±maxSteerDeg
    */
-  function getWindZoneState(zone, time, switchStates, valveAngles) {
+  function computeRotorAirflow(rotor, maxSteerDeg = 32) {
+    if (!rotor) {
+      return {
+        alignment: 1,
+        diffDeg: 0,
+        aligned: true,
+        speedMult: 1,
+        steerDeg: 0
+      };
+    }
+
+    const angleDeg = normalizeDeg(rotor.angleDeg || 0);
+    const targetDeg = normalizeDeg(rotor.targetAngle || 0);
+    const spinBoost = clamp(rotor.spinBoost || 0, 0, 0.35);
+
+    if (rotor.completed) {
+      return {
+        alignment: 1,
+        diffDeg: 0,
+        aligned: true,
+        speedMult: 1.0 + spinBoost * 0.5,
+        steerDeg: 0
+      };
+    }
+
+    // Signed error: positive means rotor is turned CW relative to target
+    const signedErr = shortestAngleDiffDeg(targetDeg, angleDeg);
+    const absErr = Math.abs(signedErr);
+    const aligned = absErr <= ALIGN_TOLERANCE_DEG;
+    const radErr = (absErr * Math.PI) / 180;
+    const alignment = Math.max(0, Math.cos(radErr));
+
+    // Speed multiplier: always stays >= 0.35 so players are never hard-locked
+    const baseMult = aligned ? 1.0 : 0.35 + 0.65 * alignment * alignment;
+    const speedMult = clamp(baseMult + spinBoost, 0.35, 1.35);
+
+    // Steering deflection mirrors rotor offset smoothly within ±maxSteerDeg
+    const steerDeg = clamp(signedErr * 0.45, -maxSteerDeg, maxSteerDeg);
+
+    return {
+      alignment,
+      diffDeg: signedErr,
+      aligned,
+      speedMult,
+      steerDeg
+    };
+  }
+
+  /**
+   * Finds a relay rotor by ID inside a runtime levelState.
+   */
+  function findRotor(levelState, rotorId) {
+    if (!levelState || !levelState.relays || !rotorId) return null;
+    for (let i = 0; i < levelState.relays.length; i++) {
+      if (levelState.relays[i].id === rotorId) return levelState.relays[i];
+    }
+    return null;
+  }
+
+  /**
+   * Unified Wind Zone Solver — called identically by physics, particles, HUD,
+   * and Canvas renderer so displayed airflow always matches physical force!
+   *
+   * Output equation:
+   *   v_out = rotate(v_base, rotorSteer + valveSteer)
+   *           * rotorMult * valveMult * upstreamMult * cycleStrength
+   */
+  function getWindZoneState(zone, time, switchStates, valveAngles, levelState) {
+    const swMap = levelState ? levelState.switchStates : switchStates || {};
+    const vAngMap = levelState ? levelState.valveAngles : valveAngles || {};
+
     let dirX = zone.vx || 0;
     let dirY = zone.vy || 0;
-    let strength = 1;
-    let phase = 0; // 0..1 visual indicator
     let active = true;
+    let cycleStrength = 1;
+    let phase = 0;
+    let valveMult = 1;
+    let rotorMult = 1;
+    let upstreamMult = 1;
+    let totalSteerDeg = 0;
+    let aligned = true;
+    let linkedRotor = null;
 
+    // 1. Manifold Valve control (boost / invert / gate / fine angle steering)
     if (zone.switchId) {
-      const toggled = !!switchStates[zone.switchId];
+      const toggled = !!swMap[zone.switchId];
       if (zone.switchBehavior === "invert") {
         if (toggled) {
           dirX = zone.altVx !== undefined ? zone.altVx : -dirX;
@@ -43,37 +141,65 @@
         }
       } else if (zone.switchBehavior === "enable") {
         active = toggled;
-        if (!active) strength = 0;
+        if (!active) valveMult = 0;
       } else if (zone.switchBehavior === "disable") {
         active = !toggled;
-        if (!active) strength = 0;
+        if (!active) valveMult = 0;
       }
 
-      // Apply fine angular steering from rotatable manifold valve (-90..+90 deg)
-      if (active && valveAngles && valveAngles[zone.switchId] !== undefined) {
-        const vDeg = valveAngles[zone.switchId];
-        const steerRad = (clamp(vDeg, -90, 90) * 0.32 * Math.PI) / 180;
-        const cos = Math.cos(steerRad);
-        const sin = Math.sin(steerRad);
-        const rx = dirX * cos - dirY * sin;
-        const ry = dirX * sin + dirY * cos;
-        dirX = rx;
-        dirY = ry;
+      if (active && vAngMap && vAngMap[zone.switchId] !== undefined) {
+        const vDeg = clamp(vAngMap[zone.switchId], -90, 90);
+        // Fine steering angle proportional to valve rotation
+        totalSteerDeg += vDeg * 0.28;
+        // Opening valve wider boosts pressure slightly (1.0 .. 1.18x)
+        valveMult *= 1 + (Math.abs(vDeg) / 90) * 0.18;
       }
     }
 
+    // 2. Direct Cup Rotor Tower control (angle -> direction & alignment -> speed)
+    if (active && zone.rotorId && levelState) {
+      linkedRotor = findRotor(levelState, zone.rotorId);
+      if (linkedRotor) {
+        const maxSteer = zone.maxSteerDeg !== undefined ? zone.maxSteerDeg : 32;
+        const rf = computeRotorAirflow(linkedRotor, maxSteer);
+        rotorMult = rf.speedMult;
+        aligned = rf.aligned;
+
+        if (zone.rotorMode === "omni") {
+          // Omni turret rotor aims the duct anywhere 0..360° directly
+          const mag = Math.hypot(dirX, dirY);
+          const rad = ((linkedRotor.angleDeg || 0) * Math.PI) / 180;
+          dirX = Math.sin(rad) * mag;
+          dirY = -Math.cos(rad) * mag;
+          totalSteerDeg = 0;
+        } else {
+          totalSteerDeg += rf.steerDeg;
+        }
+      }
+    }
+
+    // 3. Upstream Tower Pressure Chaining (optional dependency between towers)
+    if (active && zone.sourceRotorId && levelState) {
+      const upRotor = findRotor(levelState, zone.sourceRotorId);
+      if (upRotor) {
+        const up = computeRotorAirflow(upRotor, 0);
+        upstreamMult = up.aligned || upRotor.completed ? 1.0 : 0.6;
+        aligned = aligned && (up.aligned || upRotor.completed);
+      }
+    }
+
+    // 4. Time-based duct cycles (pulse / alternating)
     if (active && zone.mode === "pulse") {
       const period = zone.period || 4.2;
       const offset = zone.offset || 0;
       const duty = zone.duty || 0.58;
       const p = ((time + offset) % period) / period;
       phase = p;
-      // Smooth ramp up and down
       if (p < duty) {
         const edge = Math.min(p / 0.1, (duty - p) / 0.1, 1);
-        strength = 0.25 + 0.75 * edge;
+        cycleStrength = 0.25 + 0.75 * edge;
       } else {
-        strength = 0.08;
+        cycleStrength = 0.08;
       }
     } else if (active && zone.mode === "alternating") {
       const period = zone.period || 5.4;
@@ -82,14 +208,48 @@
       phase = p;
       const sign = p < 0.5 ? 1 : -1;
       const localP = p < 0.5 ? p * 2 : (p - 0.5) * 2;
-      // Brief calm transition at edges so player reads the shift
       const ramp = Math.min(localP / 0.12, (1 - localP) / 0.12, 1);
       dirX *= sign;
       dirY *= sign;
-      strength = ramp;
+      cycleStrength = ramp;
     }
 
-    return { vx: dirX * strength, vy: dirY * strength, strength, active, phase };
+    // Apply combined angular steering to base vector
+    if (Math.abs(totalSteerDeg) > 0.01) {
+      const sr = (totalSteerDeg * Math.PI) / 180;
+      const c = Math.cos(sr);
+      const s = Math.sin(sr);
+      const rx = dirX * c - dirY * s;
+      const ry = dirX * s + dirY * c;
+      dirX = rx;
+      dirY = ry;
+    }
+
+    const totalMult = active
+      ? rotorMult * valveMult * upstreamMult * cycleStrength
+      : 0;
+    const vx = dirX * totalMult;
+    const vy = dirY * totalMult;
+    const speed = Math.hypot(vx, vy);
+    const baseSpeed = Math.hypot(zone.vx || 0, zone.vy || 0) || 1;
+    const strength = clamp(speed / baseSpeed, 0, 1.45);
+
+    return {
+      vx,
+      vy,
+      speed,
+      speedMs: speed / WIND_PX_PER_MS,
+      angle: Math.atan2(vy, vx),
+      strength,
+      active,
+      phase,
+      rotorMult,
+      valveMult,
+      upstreamMult,
+      steerDeg: totalSteerDeg,
+      aligned,
+      hasRotorLink: !!linkedRotor
+    };
   }
 
   /**
@@ -101,8 +261,8 @@
     let inZone = false;
     let maxZoneStrength = 0;
 
-    // Gentle natural atmospheric gusting on base wind
-    const gust = 1 + Math.sin(time * 0.9 + x * 0.002) * 0.14 + Math.cos(time * 1.7) * 0.07;
+    // Gentle atmospheric oscillation on ambient vault airflow
+    const gust = 1 + Math.sin(time * 0.9 + x * 0.002) * 0.12 + Math.cos(time * 1.7) * 0.06;
     wx *= gust;
     wy *= gust;
 
@@ -114,14 +274,19 @@
         const dy = y - z.cy;
         const dist = Math.hypot(dx, dy);
         if (dist < z.r && dist > 6) {
-          const zState = getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
+          const zState = getWindZoneState(
+            z,
+            time,
+            levelState.switchStates,
+            levelState.valveAngles,
+            levelState
+          );
           if (!zState.active) continue;
           const falloff = 1 - Math.pow(dist / z.r, 1.5);
           const spin = z.spin || 1;
           const tx = (-dy / dist) * spin;
           const ty = (dx / dist) * spin;
           const mag = (z.power || 420) * falloff * zState.strength;
-          // Slight inward pull so players ride cleanly around the ring
           wx += tx * mag - (dx / dist) * (z.pull || 65) * falloff;
           wy += ty * mag - (dy / dist) * (z.pull || 65) * falloff;
           inZone = true;
@@ -129,9 +294,14 @@
         }
       } else {
         if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
-          const zState = getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
+          const zState = getWindZoneState(
+            z,
+            time,
+            levelState.switchStates,
+            levelState.valveAngles,
+            levelState
+          );
           if (zState.strength <= 0.01) continue;
-          // Soft edge feathering
           const edgeX = Math.min(x - z.x, z.x + z.w - x, 24) / 24;
           const edgeY = Math.min(y - z.y, z.y + z.h - y, 24) / 24;
           const feather = Math.max(0.25, Math.min(edgeX, edgeY));
@@ -149,7 +319,7 @@
   }
 
   /**
-   * Updates moving platforms and returns deltas already stored on each platform.
+   * Updates moving platforms and tracks per-step deltas.
    */
   function updateMovingPlatforms(levelState, time) {
     for (let i = 0; i < levelState.movers.length; i++) {
@@ -166,7 +336,7 @@
   }
 
   /**
-   * Updates brittle ice ledges (intact -> shaking -> broken -> respawn).
+   * Updates brittle cryo-glass bridges (intact -> shaking -> broken -> respawn).
    */
   function updateBrittlePlatforms(levelState, dt, callbacks) {
     const cfg = Cryo.Config.BRITTLE;
@@ -190,7 +360,7 @@
   }
 
   /**
-   * Updates mist platforms frozen temporarily by Cryo-Pulse.
+   * Updates mist platforms solidified temporarily by Cryo-Pulse.
    */
   function updateMistPlatforms(levelState, dt) {
     for (let i = 0; i < levelState.mists.length; i++) {
@@ -201,9 +371,6 @@
     }
   }
 
-  /**
-   * Collects every currently solid AABB surface in the level.
-   */
   function collectSolids(levelState) {
     const solids = [];
     for (let i = 0; i < levelState.platforms.length; i++) {
@@ -232,7 +399,6 @@
     const P = Cryo.Config.PLAYER;
     const solids = collectSolids(levelState);
 
-    // Carry player if standing on a moving platform
     if (player.standingMover) {
       player.x += player.standingMover.dx;
       player.y += player.standingMover.dy;
@@ -248,7 +414,6 @@
       player.facing = inputX;
     }
 
-    // Evaluate local wind at probe's center/anemometer mast
     const wind = evaluateWindAt(
       player.x + player.w * 0.5,
       player.y + player.h * 0.35,
@@ -257,7 +422,6 @@
     );
     player.localWind = wind;
 
-    // Determine probe aerodynamic mode
     const prevSail = player.sailOpen;
     const autoUpdraftSail = !player.grounded && jumpHeld && wind.wy < -90;
     player.anchorActive = down && !controls.isSailHeld();
@@ -266,7 +430,6 @@
       callbacks.onSailToggle(player.sailOpen);
     }
 
-    // Timers
     if (player.grounded) {
       player.coyoteTimer = P.COYOTE_TIME;
     } else {
@@ -279,11 +442,9 @@
       player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
     }
 
-    // Pulse cooldown recharges faster inside stronger wind!
     const rechargeRate = 1 + clamp(wind.speed / 460, 0, 0.85);
     player.pulseCooldown = Math.max(0, player.pulseCooldown - dt * rechargeRate);
 
-    // Execute Jump
     if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
       player.vy = P.JUMP_VELOCITY;
       player.grounded = false;
@@ -295,12 +456,10 @@
       if (callbacks && callbacks.onJump) callbacks.onJump();
     }
 
-    // Variable jump height cut
     if (controls.jumpReleased && player.vy < -140 && !player.sailOpen) {
       player.vy *= P.JUMP_CUT_MULT;
     }
 
-    // Execute Cryo-Pulse
     if (controls.pulsePressed && player.pulseCooldown <= 0) {
       player.pulseCooldown = P.PULSE_COOLDOWN;
       player.pulseFlash = 1.0;
@@ -315,7 +474,6 @@
       if (callbacks && callbacks.onPulse) callbacks.onPulse(player);
     }
 
-    // Horizontal input acceleration
     const targetVx = inputX * P.MOVE_SPEED * (player.anchorActive && player.grounded ? 0.42 : 1);
     const accel = player.grounded ? P.GROUND_ACCEL : P.AIR_ACCEL;
     const decel = player.grounded
@@ -330,12 +488,10 @@
       player.vx = moveTowards(player.vx, 0, decel * dt);
     }
 
-    // Wind force application
     let windMult = P.WIND_ACCEL_BASE;
     if (player.sailOpen) windMult = P.WIND_ACCEL_SAIL;
     if (player.anchorActive) windMult = P.WIND_ACCEL_ANCHOR;
 
-    // Grounded friction resists slight crosswinds when idle or anchored
     const groundedResist = player.grounded
       ? player.anchorActive
         ? 0.08
@@ -350,19 +506,16 @@
       player.vy += wind.wy * windMult * liftBoost * dt;
     }
 
-    // If wind updraft strongly lifts while grounded with sail open, pop off ground!
     if (player.grounded && player.sailOpen && wind.wy < -200) {
       player.vy = Math.min(player.vy, -140);
       player.grounded = false;
       player.standingMover = null;
     }
 
-    // Gravity
     const gravMult = player.anchorActive && !player.grounded ? P.ANCHOR_GRAVITY_MULT : 1.0;
     const sailGravMult = player.sailOpen && player.vy > 0 ? 0.48 : 1.0;
     player.vy += P.GRAVITY * gravMult * sailGravMult * dt;
 
-    // Soft aerodynamic drag limits
     const maxVx = player.sailOpen ? 680 : 540;
     player.vx = clamp(player.vx, -maxVx, maxVx);
 
@@ -380,7 +533,6 @@
 
     // Horizontal move & collide
     player.x += player.vx * dt;
-    // World horizontal walls
     if (player.x < 0) {
       player.x = 0;
       player.vx = Math.max(0, player.vx);
@@ -393,11 +545,8 @@
       const s = solids[i];
       if (s.oneWay) continue;
       if (aabbOverlap(player, s)) {
-        if (player.vx > 0) {
-          player.x = s.x - player.w;
-        } else if (player.vx < 0) {
-          player.x = s.x + s.w;
-        }
+        if (player.vx > 0) player.x = s.x - player.w;
+        else if (player.vx < 0) player.x = s.x + s.w;
         player.vx = 0;
       }
     }
@@ -444,13 +593,11 @@
       }
     }
 
-    // Top world bound
     if (player.y < -120) {
       player.y = -120;
       player.vy = Math.max(0, player.vy);
     }
 
-    // Landing feedback
     if (!wasGrounded && player.grounded && prevVy > 150) {
       const strength = clamp(prevVy / 700, 0.2, 1);
       player.squashX = 1 + strength * 0.26;
@@ -458,31 +605,26 @@
       if (callbacks && callbacks.onLand) callbacks.onLand(strength);
     }
 
-    // Smooth squash recovery
     player.squashX += (1 - player.squashX) * Math.min(1, dt * 13);
     player.squashY += (1 - player.squashY) * Math.min(1, dt * 13);
     player.pulseFlash = Math.max(0, player.pulseFlash - dt * 2.8);
 
-    // Anemometer mast RPM reacts to relative airspeed!
     const relVx = wind.wx - player.vx * 0.35;
     const relVy = wind.wy - player.vy * 0.22;
     const apparentWind = Math.hypot(relVx, relVy);
-    const windMs = Math.max(0, apparentWind / 22);
+    const windMs = Math.max(0, apparentWind / WIND_PX_PER_MS);
     const targetRpm = Math.round(windMs * 16 + (player.sailOpen ? 28 : 0) + (player.pulseFlash > 0.2 ? 120 : 0));
     player.windMs += (windMs - player.windMs) * Math.min(1, dt * 6);
     player.rpm += (targetRpm - player.rpm) * Math.min(1, dt * 5.5);
     player.rotorAngle += (1.8 + player.rpm * 0.042) * dt;
     player.peakRpm = Math.max(player.peakRpm, Math.round(player.rpm));
 
-    // Subtle run cycle animation
     if (player.grounded && Math.abs(player.vx) > 20) {
       player.walkPhase += Math.abs(player.vx) * dt * 0.06;
     }
 
-    // Check hazard spikes
     for (let i = 0; i < levelState.hazards.length; i++) {
       const h = levelState.hazards[i];
-      // Slightly forgiving inner hitbox on spikes
       const inset = { x: h.x + 4, y: h.y + 5, w: Math.max(4, h.w - 8), h: Math.max(4, h.h - 6) };
       if (aabbOverlap(player, inset)) {
         if (callbacks && callbacks.onHazard) callbacks.onHazard("spikes");
@@ -490,15 +632,20 @@
       }
     }
 
-    // Check abyss fall
     if (player.y > levelState.level.height + 160) {
       if (callbacks && callbacks.onHazard) callbacks.onHazard("fall");
     }
   }
 
   Cryo.Physics = {
+    ALIGN_TOLERANCE_DEG,
+    WIND_PX_PER_MS,
     clamp,
     moveTowards,
+    normalizeDeg,
+    shortestAngleDiffDeg,
+    computeRotorAirflow,
+    findRotor,
     aabbOverlap,
     getWindZoneState,
     evaluateWindAt,

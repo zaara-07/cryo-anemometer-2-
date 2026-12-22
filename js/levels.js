@@ -51,14 +51,14 @@
         { x: 1380, y: 658, w: 68, h: 22, dir: "up" }
       ],
       windZones: [
-        // Gentle welcome updraft to upper terrace (optional valve v0 boosts & tilts!)
-        { x: 1060, y: 220, w: 150, h: 455, vx: 60, vy: -560, altVx: 90, altVy: -700, switchId: "v0", switchBehavior: "invert", mode: "steady", label: "UPDRAFT" },
-        // Tailwind jet bridging terrace to mid ridge
-        { x: 1380, y: 250, w: 250, h: 160, vx: 310, vy: -120, mode: "steady", label: "TAILWIND" },
+        // Gentle welcome updraft controlled by Rotor A-01 & optional Valve A
+        { x: 1060, y: 220, w: 150, h: 455, vx: 60, vy: -560, altVx: 90, altVy: -700, switchId: "v0", switchBehavior: "invert", rotorId: "r1", mode: "steady", label: "UPDRAFT" },
+        // Tailwind jet bridging terrace to mid ridge (fed by A-01)
+        { x: 1380, y: 250, w: 250, h: 160, vx: 310, vy: -120, sourceRotorId: "r1", mode: "steady", label: "TAILWIND" },
         // Gentle lift up to bonus core
         { x: 1570, y: 150, w: 190, h: 250, vx: 0, vy: -510, mode: "steady" },
-        // Smooth breeze carrying player to Relay 2 & Gate
-        { x: 1790, y: 310, w: 200, h: 240, vx: 260, vy: -140, mode: "steady" }
+        // Smooth breeze carrying player to Relay 2 & Gate (controlled by A-02)
+        { x: 1790, y: 310, w: 200, h: 240, vx: 260, vy: -140, rotorId: "r2", mode: "steady", label: "OUTFLOW" }
       ],
       switches: [
         { id: "v0", x: 830, y: 560, label: "VALVE A" }
@@ -131,12 +131,12 @@
       windZones: [
         // Strong headwind teaching S/Down anchor
         { x: 400, y: 420, w: 460, h: 220, vx: -280, vy: 20, mode: "steady", label: "HEADWIND" },
-        // Updraft lifting from brittle gap to Relay 2
-        { x: 1480, y: 240, w: 175, h: 360, vx: 110, vy: -580, mode: "steady" },
-        // Optional core lift above Relay 2
-        { x: 1740, y: 150, w: 120, h: 280, vx: 40, vy: -560, mode: "steady" },
-        // Pulsing gale launch up to final plateau (valve v2 lets you steer/boost!)
-        { x: 2150, y: 220, w: 320, h: 400, vx: 290, vy: -520, altVx: 330, altVy: -650, switchId: "v2", switchBehavior: "invert", mode: "pulse", period: 4.0, duty: 0.62, label: "GUST" }
+        // Updraft lifting from brittle gap to Relay 2 (controlled by Rotor B-01)
+        { x: 1480, y: 240, w: 175, h: 360, vx: 110, vy: -580, rotorId: "r1", mode: "steady", label: "VALLEY DUCT" },
+        // Optional core lift above Relay 2 (controlled by Rotor B-02)
+        { x: 1740, y: 150, w: 120, h: 280, vx: 40, vy: -560, rotorId: "r2", mode: "steady" },
+        // Pulsing gale launch up to final plateau (valve v2 + upstream B-02!)
+        { x: 2150, y: 220, w: 320, h: 400, vx: 290, vy: -520, altVx: 330, altVy: -650, switchId: "v2", switchBehavior: "invert", sourceRotorId: "r2", mode: "pulse", period: 4.0, duty: 0.62, label: "GUST" }
       ],
       switches: [
         { id: "v2", x: 2140, y: 610, label: "VALVE B" }
@@ -232,12 +232,12 @@
           mode: "steady",
           label: "VANE SHAFT"
         },
-        // Right updraft from Relay 1 area to Relay 2
-        { x: 1560, y: 640, w: 240, h: 500, vx: 0, vy: -610, mode: "steady" },
-        // Left bonus alcove lift
-        { x: 140, y: 540, w: 220, h: 420, vx: 0, vy: -610, mode: "steady" },
-        // High sweeping tailwind across summit to Gate
-        { x: 630, y: 180, w: 500, h: 210, vx: 320, vy: -160, mode: "steady", label: "AURORA JET" }
+        // Right updraft from Relay 1 area to Relay 2 (controlled by Rotor C-01)
+        { x: 1560, y: 640, w: 240, h: 500, vx: 0, vy: -610, rotorId: "r1", mode: "steady", label: "SHAFT R1" },
+        // Left bonus alcove lift (fed by C-02)
+        { x: 140, y: 540, w: 220, h: 420, vx: 0, vy: -610, sourceRotorId: "r2", mode: "steady" },
+        // High sweeping tailwind across summit to Gate (controlled by Rotor C-03)
+        { x: 630, y: 180, w: 500, h: 210, vx: 320, vy: -160, rotorId: "r3", mode: "steady", label: "AURORA JET" }
       ],
       switches: [
         { id: "v1", x: 520, y: 920, label: "VANE 1" }
@@ -313,14 +313,14 @@
       windZones: [
         // Alternating crosswind across mist gap
         { x: 330, y: 380, w: 410, h: 320, vx: 290, vy: -80, mode: "alternating", period: 5.2, label: "SHEAR" },
-        // Lift to Relay 2 high balcony
-        { x: 1490, y: 210, w: 185, h: 330, vx: 0, vy: -580, mode: "steady" },
-        // Alternating gale across moving shuttle gap
-        { x: 1720, y: 290, w: 340, h: 340, vx: 280, vy: -120, mode: "alternating", period: 5.6, offset: 1.5, label: "SHEAR" },
-        // Updraft helping final mist bridge
-        { x: 2280, y: 260, w: 210, h: 420, vx: 110, vy: -570, mode: "pulse", period: 4.0, duty: 0.65 },
-        // Steady tailwind launch from mist into Gate spire
-        { x: 2520, y: 320, w: 230, h: 230, vx: 250, vy: -150, mode: "steady" }
+        // Lift to Relay 2 high balcony (controlled by Rotor D-01)
+        { x: 1490, y: 210, w: 185, h: 330, vx: 0, vy: -580, rotorId: "r1", mode: "steady", label: "LIFT D1" },
+        // Alternating gale across moving shuttle gap (fed by D-02)
+        { x: 1720, y: 290, w: 340, h: 340, vx: 280, vy: -120, sourceRotorId: "r2", mode: "alternating", period: 5.6, offset: 1.5, label: "SHEAR" },
+        // Updraft helping final mist bridge (controlled by Rotor D-03)
+        { x: 2280, y: 260, w: 210, h: 420, vx: 110, vy: -570, rotorId: "r3", mode: "pulse", period: 4.0, duty: 0.65, label: "LIFT D3" },
+        // Steady tailwind launch from mist into Gate spire (controlled by D-04)
+        { x: 2520, y: 320, w: 230, h: 230, vx: 250, vy: -150, rotorId: "r4", mode: "steady", label: "AIRLOCK JET" }
       ],
       switches: [],
       relays: [
@@ -416,12 +416,12 @@
           mode: "steady",
           label: "EYE SHAFT"
         },
-        // Updraft lifting from Relay 2 up to mid vortex & upper East
-        { x: 1750, y: 520, w: 220, h: 520, vx: -70, vy: -610, mode: "pulse", period: 4.6, duty: 0.66 },
-        // High aurora tailwind across shuttle gap
-        { x: 940, y: 320, w: 760, h: 190, vx: 260, vy: -90, mode: "alternating", period: 6.2 },
-        // Final tempest gale launching onto the Summit Observatory
-        { x: 2040, y: 240, w: 330, h: 640, vx: 190, vy: -610, mode: "steady", label: "SUMMIT" }
+        // Updraft lifting from Relay 2 up to mid vortex & upper East (controlled by E-02)
+        { x: 1750, y: 520, w: 220, h: 520, vx: -70, vy: -610, rotorId: "r2", mode: "pulse", period: 4.6, duty: 0.66, label: "EAST DUCT" },
+        // High aurora tailwind across shuttle gap (fed by E-03)
+        { x: 940, y: 320, w: 760, h: 190, vx: 260, vy: -90, sourceRotorId: "r3", mode: "alternating", period: 6.2, label: "REACTOR JET" },
+        // Final tempest gale launching onto the Summit Observatory (controlled by E-04)
+        { x: 2040, y: 240, w: 330, h: 640, vx: 190, vy: -610, rotorId: "r4", mode: "steady", label: "SUMMIT" }
       ],
       switches: [
         { id: "v5", x: 350, y: 760, label: "APEX VANE" }
@@ -515,6 +515,7 @@
           targetAngle: target,
           aligned: false,
           manualSpinVel: 0,
+          spinBoost: 0,
           hovered: false,
           dragging: false,
           feedbackTimer: 0,

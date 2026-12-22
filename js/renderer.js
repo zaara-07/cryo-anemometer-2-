@@ -577,7 +577,7 @@
     _drawWindZones(ctx, levelState, theme, time) {
       for (let i = 0; i < levelState.windZones.length; i++) {
         const z = levelState.windZones[i];
-        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
+        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles, levelState);
 
         if (z.shape === "vortex") {
           ctx.save();
@@ -675,11 +675,27 @@
           }
         }
 
-        if (z.label) {
+        if (z.label || z.rotorId || z.sourceRotorId) {
           ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
           ctx.textAlign = "center";
-          ctx.fillStyle = "rgba(210, 248, 255, 0.65)";
-          ctx.fillText(z.label, z.x + z.w * 0.5, z.y + 15);
+          const title = z.label || (z.rotorId ? "TOWER DUCT" : "LINKED DUCT");
+          ctx.fillStyle = z.rotorId && zs.aligned
+            ? "rgba(153, 246, 228, 0.92)"
+            : "rgba(210, 248, 255, 0.72)";
+          ctx.fillText(title, z.x + z.w * 0.5, z.y + 15);
+
+          // Live computed airflow speed & efficiency badge (matches physics!)
+          if (z.rotorId || z.sourceRotorId || z.switchId) {
+            const pct = Math.round(zs.strength * 100);
+            const readout = `${zs.speedMs.toFixed(1)} m/s · ${pct}%`;
+            ctx.font = "700 9px 'Cascadia Mono', Consolas, monospace";
+            ctx.fillStyle = zs.aligned && zs.strength >= 0.95
+              ? "#5eead4"
+              : zs.strength < 0.6
+                ? "#fde68a"
+                : "#7dd3fc";
+            ctx.fillText(readout, z.x + z.w * 0.5, z.y + 27);
+          }
         }
 
         ctx.restore();
@@ -695,7 +711,7 @@
         const st = streaks[i];
         const z = levelState.windZones[st.zoneIndex];
         if (!z) continue;
-        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
+        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles, levelState);
         if (!zs.active || zs.strength < 0.08) continue;
 
         if (z.shape === "vortex") {
@@ -1257,6 +1273,35 @@
 
         ctx.save();
 
+        // Animated pressure conduit lines linking this rotor to controlled tower ducts
+        for (let z = 0; z < levelState.windZones.length; z++) {
+          const zone = levelState.windZones[z];
+          if ((zone.rotorId === r.id || zone.sourceRotorId === r.id) && zone.shape !== "vortex") {
+            const zs = Cryo.Physics.getWindZoneState(
+              zone,
+              time,
+              levelState.switchStates,
+              levelState.valveAngles,
+              levelState
+            );
+            const isPrimary = zone.rotorId === r.id;
+            const zx = zone.x + zone.w * 0.5;
+            const zy = zone.y + zone.h * 0.55;
+            ctx.save();
+            ctx.strokeStyle = zs.aligned || r.completed
+              ? (isPrimary ? "rgba(94, 234, 212, 0.5)" : "rgba(56, 216, 255, 0.34)")
+              : "rgba(251, 191, 36, 0.3)";
+            ctx.lineWidth = isPrimary ? 2.1 : 1.4;
+            ctx.setLineDash(isPrimary ? [8, 8] : [4, 9]);
+            ctx.lineDashOffset = -time * (18 + zs.strength * 42);
+            ctx.beginPath();
+            ctx.moveTo(hubX, hubY);
+            ctx.lineTo(zx, zy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
+        }
         // Holographic calibration field aura
         if (!r.completed) {
           ctx.strokeStyle = r.tetherActive
@@ -1327,6 +1372,7 @@
         ctx.stroke();
 
         // Target alignment sweet-spot arc for uncalibrated cup rotors
+        // Holographic calibration field aura
         if (!r.completed) {
           const targetRad = ((r.targetAngle || 0) * Math.PI) / 180 - Math.PI * 0.5;
           const span = (24 * Math.PI) / 180;
@@ -1742,6 +1788,7 @@
     _drawEdgeIndicators(ctx, levelState, camera, theme, time) {
       const targets = [];
       levelState.relays.forEach((r) => {
+        // Holographic calibration field aura
         if (!r.completed) {
           targets.push({ x: r.x, y: r.y - 74, color: theme.pipeGlow });
         }
