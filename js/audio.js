@@ -226,6 +226,21 @@
       );
     }
 
+    playEmpWarning() {
+      this._playTone(880, 0.12, "sawtooth", 0.045, 620);
+      this._playTone(620, 0.12, "square", 0.03, 880, 0.12);
+    }
+
+    playEmpPulse() {
+      this._playTone(420, 0.42, "sawtooth", 0.13, 62);
+      this._playTone(1240, 0.24, "square", 0.06, 180, 0.02);
+    }
+
+    playEmpBlocked() {
+      this._playTone(155, 0.08, "sawtooth", 0.08, 110);
+      this._playTone(120, 0.09, "square", 0.06, 95, 0.07);
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

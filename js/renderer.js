@@ -104,8 +104,9 @@
       // 7. Foreground shimmering ice crystals & frost dust
       this._drawIceParticles(ctx, theme, time);
 
-      // 8. Subtle crystalline corner frost glow frame
+      // 8. Subtle crystalline corner frost glow frame + EMP surge edge flash
       this._drawFrostFrame(ctx, theme);
+      this._drawEmpEdgeFlash(ctx, levelState, time);
 
       // 9. Off-screen objective pointers while actively playing
       if (!isTitlePreview) {
@@ -572,6 +573,106 @@
       ctx.globalAlpha = 0.06;
       ctx.fillRect(0, this.height - 3, this.width, 3);
       ctx.globalAlpha = 1;
+    }
+
+    _drawEmpEdgeFlash(ctx, levelState, time) {
+      const emp = levelState.emp;
+      if (!emp || !emp.enabled) return;
+      let alpha = 0;
+      if (emp.flash > 0.01) {
+        alpha = emp.flash * 0.34;
+      } else if (emp.phase === "warning") {
+        alpha = 0.06 + Math.abs(Math.sin(time * 9)) * 0.14;
+      }
+      if (alpha <= 0.01) return;
+
+      ctx.save();
+      const g = ctx.createRadialGradient(
+        this.width * 0.5,
+        this.height * 0.5,
+        Math.min(this.width, this.height) * 0.32,
+        this.width * 0.5,
+        this.height * 0.5,
+        Math.max(this.width, this.height) * 0.72
+      );
+      g.addColorStop(0, "rgba(192, 132, 252, 0)");
+      g.addColorStop(1, `rgba(217, 70, 239, ${alpha.toFixed(3)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
+
+    _drawEmpOverlay(ctx, x, y, radius, obj, isTarget, emp, time) {
+      if (!emp) return;
+      // 1. Incoming EMP warning reticle on most-recently-used switch
+      if (emp.phase === "warning" && isTarget && obj.empLockTimer <= 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 16);
+        ctx.save();
+        ctx.strokeStyle = `rgba(232, 121, 249, ${(0.45 + pulse * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -time * 48;
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 10 + pulse * 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const txt = `EMP ${emp.countdown.toFixed(1)}s`;
+        ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
+        const bw = ctx.measureText(txt).width + 14;
+        ctx.fillStyle = "rgba(42, 8, 52, 0.92)";
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 1.4;
+        this._roundRect(ctx, x - bw * 0.5, y + radius + 12, bw, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f5d0fe";
+        ctx.fillText(txt, x, y + radius + 24);
+        ctx.restore();
+      }
+
+      // 2. Active EMP lock ring + countdown badge
+      if (obj.empLockTimer > 0) {
+        const frac = Math.max(0, Math.min(1, obj.empLockTimer / (obj.empLockMax || 5)));
+        ctx.save();
+        // Translucent magenta lock shroud
+        ctx.fillStyle = "rgba(112, 26, 117, 0.3)";
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Depleting radial lock timer arc
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
+        ctx.stroke();
+
+        // Tiny electric arcs sparking off locked switch
+        const ang = time * 14;
+        ctx.strokeStyle = "#f5d0fe";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang) * (radius - 2), y + Math.sin(ang) * (radius - 2));
+        ctx.lineTo(x + Math.cos(ang + 0.2) * (radius + 9), y + Math.sin(ang + 0.2) * (radius + 9));
+        ctx.stroke();
+
+        // Floating countdown lock pill
+        const ltxt = `LOCK ${obj.empLockTimer.toFixed(1)}s`;
+        ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
+        const bw = ctx.measureText(ltxt).width + 14;
+        ctx.fillStyle = "rgba(42, 8, 52, 0.94)";
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 1.4;
+        this._roundRect(ctx, x - bw * 0.5, y + radius + 12, bw, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f5d0fe";
+        ctx.fillText(ltxt, x, y + radius + 24);
+        ctx.restore();
+      }
     }
 
     /* ----------------------------------------------------------------------
@@ -1193,8 +1294,14 @@
       for (let i = 0; i < levelState.switches.length; i++) {
         const sw = levelState.switches[i];
         const active = !!levelState.switchStates[sw.id];
-        const hubX = sw.x;
+        const empJitter = sw.empShake > 0 ? (Math.random() - 0.5) * 6 : 0;
+        const hubX = sw.x + empJitter;
         const hubY = sw.y - 52;
+        const isEmpTarget = !!(
+          levelState.lastUsedSwitch &&
+          levelState.lastUsedSwitch.type === "valve" &&
+          levelState.lastUsedSwitch.id === sw.id
+        );
         const deg = sw.angleDeg || 0;
         const rad = (deg * Math.PI) / 180;
         const engaged = sw.hovered || sw.dragging || sw.feedbackTimer > 0;
@@ -1318,6 +1425,9 @@
           ctx.fillStyle = active ? "#99f6e4" : "#fde68a";
           ctx.fillText(badgeText, hubX, hubY - 36);
         }
+
+        // EMP warning / active lock feedback on valve
+        this._drawEmpOverlay(ctx, hubX, hubY, 27, sw, isEmpTarget, levelState.emp, time);
       }
       ctx.restore();
     }
@@ -1326,8 +1436,14 @@
       const radius = Cryo.Config.RELAY.RADIUS;
       for (let i = 0; i < levelState.relays.length; i++) {
         const r = levelState.relays[i];
-        const hubX = r.x;
+        const empJitter = r.empShake > 0 ? (Math.random() - 0.5) * 6 : 0;
+        const hubX = r.x + empJitter;
         const hubY = r.y - 74;
+        const isEmpTarget = !!(
+          levelState.lastUsedSwitch &&
+          levelState.lastUsedSwitch.type === "rotor" &&
+          levelState.lastUsedSwitch.id === r.id
+        );
 
         ctx.save();
 
@@ -1601,6 +1717,9 @@
         ctx.font = "700 8px 'Cascadia Mono', Consolas, monospace";
         ctx.fillStyle = r.atTarget ? "#99f6e4" : "rgba(148, 224, 245, 0.78)";
         ctx.fillText(r.label, gx + 23, gy + gh + 11);
+
+        // EMP warning / active lock feedback on rotor hub
+        this._drawEmpOverlay(ctx, hubX, hubY, 34, r, isEmpTarget, levelState.emp, time);
 
         ctx.restore();
       }

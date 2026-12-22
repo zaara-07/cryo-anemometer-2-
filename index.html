@@ -65,6 +65,10 @@
 
       <!-- Top-Right: Controls / Utility Buttons -->
       <div class="hud-actions">
+        <div class="hud-panel hud-emp-pill hidden" id="hud-emp-status" title="Periodic EMP Pulse Countdown">
+          <span class="emp-dot" id="hud-emp-dot"></span>
+          <span id="hud-emp-text">EMP 12.0s</span>
+        </div>
         <div class="hud-panel hud-status-pill" id="hud-sail-indicator" title="Active Probe Mode">
           <span class="mode-dot" id="hud-mode-dot"></span>
           <span id="hud-mode-text">GLIDE</span>
@@ -362,9 +366,9 @@
                 <p>Open your Cryo-Sail inside the Bay E5 cyclone to orbit smoothly toward upper islands.</p>
               </div>
               <div class="inst-card">
-                <div class="inst-badge danger">HAZARDS</div>
-                <div class="inst-name">Cryo-Spikes &amp; Abyss</div>
-                <p>Supercooled spikes or falling off reset you immediately at your last activated beacon.</p>
+                <div class="inst-badge danger">EMP &amp; HAZARDS</div>
+                <div class="inst-name">EMP Locks &amp; Spikes</div>
+                <p>Periodic EMP pulses temporarily lock the most recently used valve or rotor after a warning countdown. Other switches stay usable!</p>
               </div>
             </div>
           </div>

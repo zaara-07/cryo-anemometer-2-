@@ -482,7 +482,153 @@
       this.activeInteraction.timer = 1.65;
     }
 
+    _getSwitchByRef(ref) {
+      if (!ref || !this.levelState) return null;
+      if (ref.type === "valve") {
+        return this.levelState.switches.find((s) => s.id === ref.id) || null;
+      }
+      if (ref.type === "rotor") {
+        return this.levelState.relays.find((r) => r.id === ref.id) || null;
+      }
+      return null;
+    }
+
+    _recordLastUsedSwitch(type, obj) {
+      this.levelState.lastUsedSwitch = {
+        type,
+        id: obj.id,
+        label: type === "rotor" ? `ROTOR ${obj.label}` : obj.label
+      };
+    }
+
+    _notifyEmpBlocked(type, obj) {
+      const label = type === "rotor" ? `ROTOR ${obj.label}` : obj.label;
+      obj.empShake = 0.4;
+      obj.feedbackTimer = 1.0;
+      obj.feedbackText = `LOCKED ${obj.empLockTimer.toFixed(1)}s`;
+      Cryo.Audio.playEmpBlocked();
+      const hx = obj.x;
+      const hy = type === "rotor" ? obj.y - 74 : obj.y - 52;
+      Cryo.Particles.spawnBurst(hx, hy, 5, {
+        color: "#e879f9",
+        minSpeed: 35,
+        maxSpeed: 105,
+        size: 2.5,
+        life: 0.28,
+        gravity: 60
+      });
+      this._recordInteraction(
+        label,
+        `${obj.empLockTimer.toFixed(1)}s`,
+        "EMP LOCKED",
+        "#e879f9"
+      );
+    }
+
+    _updateEmpSystem(dt) {
+      const emp = this.levelState.emp;
+      if (!emp) return;
+
+      // Decay per-switch lock timers & jitters
+      for (let i = 0; i < this.levelState.switches.length; i++) {
+        const sw = this.levelState.switches[i];
+        sw.empShake = Math.max(0, (sw.empShake || 0) - dt);
+        if (sw.empLockTimer > 0) {
+          sw.empLockTimer = Math.max(0, sw.empLockTimer - dt);
+          if (sw.empLockTimer === 0) {
+            Cryo.Particles.spawnRing(sw.x, sw.y - 52, 48, "#5eead4", 0.34, 2.4);
+          }
+        }
+      }
+      for (let i = 0; i < this.levelState.relays.length; i++) {
+        const r = this.levelState.relays[i];
+        r.empShake = Math.max(0, (r.empShake || 0) - dt);
+        if (r.empLockTimer > 0) {
+          r.empLockTimer = Math.max(0, r.empLockTimer - dt);
+          if (r.empLockTimer === 0) {
+            Cryo.Particles.spawnRing(r.x, r.y - 74, 52, "#5eead4", 0.34, 2.4);
+          }
+        }
+      }
+
+      emp.flash = Math.max(0, emp.flash - dt * 2.2);
+      if (!emp.enabled || this.levelState.allTargetsAnnounced) {
+        emp.phase = "idle";
+        emp.activeTarget = null;
+        return;
+      }
+
+      // Track whether any switch is currently locked
+      let activeLockObj = null;
+      if (emp.activeTarget) {
+        const t = this._getSwitchByRef(emp.activeTarget);
+        if (t && t.empLockTimer > 0) {
+          activeLockObj = t;
+        } else {
+          emp.activeTarget = null;
+        }
+      }
+
+      emp.countdown -= dt;
+
+      if (emp.countdown > emp.warningTime) {
+        emp.phase = activeLockObj ? "locked" : "idle";
+        emp.warnTick = 0;
+      } else if (emp.countdown > 0) {
+        emp.phase = "warning";
+        emp.warnTick -= dt;
+        if (emp.warnTick <= 0) {
+          emp.warnTick = emp.countdown < 1.2 ? 0.38 : 0.72;
+          Cryo.Audio.playEmpWarning();
+        }
+      } else {
+        // Trigger EMP strike!
+        emp.countdown = emp.interval;
+        emp.flash = 1.0;
+        emp.phase = "locked";
+        this.shakeMag = Math.max(this.shakeMag, 6.5);
+        Cryo.Audio.playEmpPulse();
+
+        const ref = this.levelState.lastUsedSwitch;
+        const target = this._getSwitchByRef(ref);
+        if (target && !(ref.type === "rotor" && target.completed)) {
+          target.empLockTimer = emp.lockDuration;
+          target.empLockMax = emp.lockDuration;
+          target.empShake = 0.55;
+          target.dragging = false;
+          if (this._dragTarget && this._dragTarget.type === (ref.type === "rotor" ? "relay" : "valve")) {
+            this._dragTarget = null;
+          }
+          emp.activeTarget = ref;
+
+          const hx = target.x;
+          const hy = ref.type === "rotor" ? target.y - 74 : target.y - 52;
+          Cryo.Particles.spawnRing(hx, hy, 165, "#e879f9", 0.55, 5);
+          Cryo.Particles.spawnRing(hx, hy, 96, "#c084fc", 0.38, 3);
+          Cryo.Particles.spawnBurst(hx, hy, 20, {
+            color: "#f0abfc",
+            minSpeed: 80,
+            maxSpeed: 240,
+            gravity: 50,
+            life: 0.45
+          });
+          Cryo.UI.showToast(
+            `EMP LOCKED ${ref.label} (${emp.lockDuration.toFixed(1)}s) — USE OTHER SWITCHES`,
+            2600
+          );
+        } else {
+          emp.activeTarget = null;
+          Cryo.UI.showToast("EMP SURGE — NO ACTIVE SWITCH LOCKED", 1800);
+        }
+      }
+    }
+
     _applyRotorRotation(r, deltaRad, sourceLabel) {
+      if (r.empLockTimer > 0) {
+        this._notifyEmpBlocked("rotor", r);
+        return;
+      }
+      this._recordLastUsedSwitch("rotor", r);
       const prevAligned = r.aligned;
       this.hasRotatedRotor = true;
       r.rotorAngle += deltaRad;
@@ -551,6 +697,11 @@
     }
 
     _applyValveRotation(sw, deltaDeg, sourceLabel) {
+      if (sw.empLockTimer > 0) {
+        this._notifyEmpBlocked("valve", sw);
+        return;
+      }
+      this._recordLastUsedSwitch("valve", sw);
       const next = Cryo.Physics.clamp(sw.targetAngleDeg + deltaDeg, -90, 90);
       const changed = Math.abs(next - sw.targetAngleDeg) > 0.05;
       sw.targetAngleDeg = next;
@@ -627,7 +778,7 @@
           r.hovered = true;
         }
         const pd = Math.hypot(px - hubX, py - hubY);
-        if (pd < nearestRelayDist) {
+        if (pd < nearestRelayDist && r.empLockTimer <= 0) {
           nearestRelayDist = pd;
           nearestRelayIdx = i;
         }
@@ -648,7 +799,7 @@
           sw.hovered = true;
         }
         const pd = Math.hypot(px - vx, py - vy);
-        if (pd < nearestValveDist) {
+        if (pd < nearestValveDist && sw.empLockTimer <= 0) {
           nearestValveDist = pd;
           nearestValveIdx = i;
         }
@@ -658,22 +809,30 @@
       if (ev.justPressed) {
         if (hoveredRelayIdx >= 0) {
           const r = this.levelState.relays[hoveredRelayIdx];
-          r.dragging = true;
-          this._dragTarget = {
-            type: "relay",
-            index: hoveredRelayIdx,
-            lastAngle: Math.atan2(wy - (r.y - 74), wx - r.x),
-            totalMove: 0
-          };
+          if (r.empLockTimer > 0) {
+            this._notifyEmpBlocked("rotor", r);
+          } else {
+            r.dragging = true;
+            this._dragTarget = {
+              type: "relay",
+              index: hoveredRelayIdx,
+              lastAngle: Math.atan2(wy - (r.y - 74), wx - r.x),
+              totalMove: 0
+            };
+          }
         } else if (hoveredValveIdx >= 0) {
           const sw = this.levelState.switches[hoveredValveIdx];
-          sw.dragging = true;
-          this._dragTarget = {
-            type: "valve",
-            index: hoveredValveIdx,
-            lastAngle: Math.atan2(wy - (sw.y - 52), wx - sw.x),
-            totalMove: 0
-          };
+          if (sw.empLockTimer > 0) {
+            this._notifyEmpBlocked("valve", sw);
+          } else {
+            sw.dragging = true;
+            this._dragTarget = {
+              type: "valve",
+              index: hoveredValveIdx,
+              lastAngle: Math.atan2(wy - (sw.y - 52), wx - sw.x),
+              totalMove: 0
+            };
+          }
         }
       }
 
@@ -768,9 +927,17 @@
       }
 
       // Update cursor feedback
+      const hoveredObj =
+        hoveredRelayIdx >= 0
+          ? this.levelState.relays[hoveredRelayIdx]
+          : hoveredValveIdx >= 0
+            ? this.levelState.switches[hoveredValveIdx]
+            : null;
       if (this._dragTarget) {
         Cryo.Controls.setCursor("grabbing");
-      } else if (hoveredRelayIdx >= 0 || hoveredValveIdx >= 0) {
+      } else if (hoveredObj && hoveredObj.empLockTimer > 0) {
+        Cryo.Controls.setCursor("not-allowed");
+      } else if (hoveredObj) {
         Cryo.Controls.setCursor("grab");
       } else {
         Cryo.Controls.setCursor("default");
@@ -781,7 +948,12 @@
     }
 
     _toggleSwitch(sw) {
+      if (sw.empLockTimer > 0) {
+        this._notifyEmpBlocked("valve", sw);
+        return;
+      }
       if (sw.cooldown > 0) return;
+      this._recordLastUsedSwitch("valve", sw);
       sw.cooldown = 0.45;
       this.levelState.switchStates[sw.id] = !this.levelState.switchStates[sw.id];
       const on = this.levelState.switchStates[sw.id];
@@ -1184,6 +1356,7 @@
         }
       });
 
+      this._updateEmpSystem(dt);
       this._handleRotorValveInteraction(dt);
       this._updateEntities(dt);
       Cryo.Particles.update(dt, this.worldTime, this.levelState, this.player);

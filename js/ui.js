@@ -61,6 +61,8 @@
         timer: byId("hud-timer"),
         modeDot: byId("hud-mode-dot"),
         modeText: byId("hud-mode-text"),
+        empPill: byId("hud-emp-status"),
+        empText: byId("hud-emp-text"),
         interPill: byId("hud-interaction"),
         interDot: byId("hud-inter-dot"),
         interLabel: byId("hud-inter-label"),
@@ -561,6 +563,30 @@
       this.els.windSpeed.textContent = player.windMs.toFixed(1);
       this.els.rpm.textContent = Math.round(player.rpm).toString();
       this.els.timer.textContent = formatTime(elapsedTime);
+
+      // Live EMP pulse countdown / lock indicator pill
+      if (this.els.empPill && levelState.emp) {
+        const emp = levelState.emp;
+        this.els.empPill.classList.toggle("hidden", !emp.enabled || levelState.allTargetsAnnounced);
+        if (emp.enabled && !levelState.allTargetsAnnounced) {
+          let lockedObj = null;
+          if (emp.activeTarget) {
+            const list = emp.activeTarget.type === "rotor" ? levelState.relays : levelState.switches;
+            const found = list.find((o) => o.id === emp.activeTarget.id);
+            if (found && found.empLockTimer > 0) lockedObj = found;
+          }
+          if (emp.phase === "warning") {
+            this.els.empPill.className = "hud-panel hud-emp-pill warning";
+            this.els.empText.textContent = `EMP WARN ${emp.countdown.toFixed(1)}s`;
+          } else if (lockedObj) {
+            this.els.empPill.className = "hud-panel hud-emp-pill locked";
+            this.els.empText.textContent = `LOCK ${lockedObj.label} ${lockedObj.empLockTimer.toFixed(1)}s`;
+          } else {
+            this.els.empPill.className = "hud-panel hud-emp-pill";
+            this.els.empText.textContent = `EMP IN ${Math.max(0, emp.countdown).toFixed(1)}s`;
+          }
+        }
+      }
 
       // Live rotor/valve interaction telemetry pill
       if (this.els.interPill) {

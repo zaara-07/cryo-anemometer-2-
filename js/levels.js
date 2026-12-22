@@ -162,6 +162,7 @@
       name: "Gale Ridge",
       description: "Pressurized nitrogen wing: anchor against crosswinds and cross cracking cryo-glass bridges.",
       theme: "glacier",
+      empConfig: { interval: 16.5, warningTime: 3.0, lockDuration: 4.5 },
       width: 2940,
       height: 960,
       parTime: 56,
@@ -241,6 +242,7 @@
       name: "Boreal Shaft",
       description: "Vertical turbine shaft: ascend through cooling ducts and redirect updrafts via manifold valves.",
       theme: "twilight",
+      empConfig: { interval: 15.0, warningTime: 3.0, lockDuration: 5.0 },
       width: 2100,
       height: 1520,
       parTime: 66,
@@ -341,6 +343,7 @@
       name: "Shear Station",
       description: "Containment bay: freeze nitrogen mist with Cryo-Pulse and time alternating shear vents.",
       theme: "storm",
+      empConfig: { interval: 13.5, warningTime: 3.0, lockDuration: 5.2 },
       width: 3260,
       height: 1060,
       parTime: 74,
@@ -424,6 +427,7 @@
       name: "Eye of the Tempest",
       description: "Central cryo-reactor vault: ride the superconducting vortex and unlock the final airlock.",
       theme: "aurora",
+      empConfig: { interval: 12.5, warningTime: 3.0, lockDuration: 5.5 },
       width: 3120,
       height: 1420,
       parTime: 88,
@@ -530,6 +534,7 @@
       name: "Conduit Labyrinth",
       description: "Master a massive 6-tower interconnected vault while crossing moving brittle frost fractures.",
       theme: "aurora",
+      empConfig: { interval: 11.5, warningTime: 3.0, lockDuration: 6.0 },
       width: 3680,
       height: 1560,
       parTime: 118,
@@ -680,7 +685,10 @@
           dragging: false,
           feedbackTimer: 0,
           feedbackText: "",
-          lastTickStep: 0
+          lastTickStep: 0,
+          empLockTimer: 0,
+          empLockMax: 0,
+          empShake: 0
         })
       ),
       switchStates,
@@ -723,9 +731,36 @@
           feedbackTimer: 0,
           feedbackText: "",
           lastTickStep: Math.floor(startDeg / 30),
-          tetherActive: false
+          tetherActive: false,
+          empLockTimer: 0,
+          empLockMax: 0,
+          empShake: 0
         });
       }),
+      lastUsedSwitch: null,
+      emp: level.empConfig && level.empHazardsActive !== false
+        ? {
+            enabled: true,
+            interval: level.empConfig.interval,
+            warningTime: level.empConfig.warningTime,
+            lockDuration: level.empConfig.lockDuration,
+            countdown: level.empConfig.interval,
+            phase: "idle", // "idle" | "warning" | "locked"
+            flash: 0,
+            warnTick: 0,
+            activeTarget: null
+          }
+        : {
+            enabled: false,
+            interval: 15,
+            warningTime: 3,
+            lockDuration: 5,
+            countdown: 15,
+            phase: "idle",
+            flash: 0,
+            warnTick: 0,
+            activeTarget: null
+          },
       allGaugesAtTarget: false,
       allTargetsAnnounced: false,
       allTargetTimer: 0,

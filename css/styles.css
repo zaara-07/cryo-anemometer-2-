@@ -454,6 +454,47 @@ body {
   pointer-events: auto;
 }
 
+.hud-emp-pill {
+  padding: 7px 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.36);
+  pointer-events: none;
+}
+
+.hud-emp-pill.warning {
+  color: #f5d0fe;
+  border-color: #e879f9;
+  box-shadow: 0 0 16px rgba(217, 70, 239, 0.42);
+  animation: livePulse 0.6s ease-in-out infinite;
+}
+
+.hud-emp-pill.locked {
+  color: #fae8ff;
+  background: rgba(59, 7, 100, 0.85);
+  border-color: #f0abfc;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.35);
+}
+
+.emp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c084fc;
+  box-shadow: 0 0 8px #c084fc;
+}
+
+.hud-emp-pill.warning .emp-dot {
+  background: #f0abfc;
+  box-shadow: 0 0 10px #e879f9;
+}
+
 .hud-status-pill {
   padding: 7px 12px;
   display: flex;
