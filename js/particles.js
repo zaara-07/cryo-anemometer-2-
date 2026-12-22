@@ -9,6 +9,8 @@
   class ParticleSystem {
     constructor() {
       this.snow = [];
+      this.crystals = [];
+      this.mistPlumes = [];
       this.bursts = [];
       this.rings = [];
       this.windStreaks = [];
@@ -19,14 +21,41 @@
 
     _initSnow() {
       this.snow = [];
-      for (let i = 0; i < 110; i++) {
+      for (let i = 0; i < 95; i++) {
         this.snow.push({
           x: Math.random(),
           y: Math.random(),
           depth: 0.35 + Math.random() * 0.85,
-          size: 1 + Math.random() * 2.4,
+          size: 1 + Math.random() * 2.2,
           phase: Math.random() * Math.PI * 2,
-          alpha: 0.25 + Math.random() * 0.65
+          alpha: 0.25 + Math.random() * 0.62
+        });
+      }
+
+      // Shimmering diamond ice crystals suspended inside the cryo vault
+      this.crystals = [];
+      for (let i = 0; i < 36; i++) {
+        this.crystals.push({
+          x: Math.random(),
+          y: Math.random(),
+          size: 2.5 + Math.random() * 3.8,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          drift: 0.01 + Math.random() * 0.025
+        });
+      }
+
+      // Soft ambient cryo-vapor haze clouds drifting across the chamber
+      this.mistPlumes = [];
+      for (let i = 0; i < 14; i++) {
+        this.mistPlumes.push({
+          x: Math.random(),
+          y: 0.25 + Math.random() * 0.72,
+          r: 70 + Math.random() * 110,
+          speed: 0.008 + Math.random() * 0.014,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.035 + Math.random() * 0.045
         });
       }
     }
@@ -137,6 +166,28 @@
           s.y = -0.04;
           s.x = Math.random();
         }
+      }
+
+      // Suspended diamond ice crystals twinkling & drifting in cold currents
+      for (let i = 0; i < this.crystals.length; i++) {
+        const c = this.crystals[i];
+        c.x += (windX * 0.22 + Math.sin(time * 0.7 + c.phase) * 0.009) * dt;
+        c.y += (c.drift + Math.cos(time * 0.5 + c.phase) * 0.008) * dt;
+        c.rot += c.rotSpeed * dt;
+        if (c.x > 1.04) c.x -= 1.08;
+        if (c.x < -0.04) c.x += 1.08;
+        if (c.y > 1.05) {
+          c.y = -0.05;
+          c.x = Math.random();
+        }
+      }
+
+      // Soft cryo-vapor mist clouds drifting horizontally
+      for (let i = 0; i < this.mistPlumes.length; i++) {
+        const m = this.mistPlumes[i];
+        m.x += (m.speed + windX * 0.08) * dt;
+        if (m.x > 1.25) m.x = -0.25;
+        if (m.x < -0.25) m.x = 1.25;
       }
 
       // Wind zone streaks
