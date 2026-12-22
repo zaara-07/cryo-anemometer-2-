@@ -762,7 +762,24 @@
       }
     }
 
-    rawMs += networkDelta;
+    // Apply frost valve cross-chamber pressure links
+    let valveFlowBonus = 0;
+    if (levelState && levelState.switches) {
+      for (let i = 0; i < levelState.switches.length; i++) {
+        const sw = levelState.switches[i];
+        if (!sw.pressureLinks || sw.pressureLinks.length === 0) continue;
+        const openFrac = clamp(Math.abs(sw.angleDeg || 0) / 60, 0, 1.25);
+        if (openFrac <= 0.02) continue;
+        for (let k = 0; k < sw.pressureLinks.length; k++) {
+          const pl = sw.pressureLinks[k];
+          if (pl.to === relay.id) {
+            valveFlowBonus += (pl.gain || 0) * openFrac;
+          }
+        }
+      }
+    }
+
+    rawMs += networkDelta + valveFlowBonus;
 
     const targetMs = relay.targetMs !== undefined ? relay.targetMs : Math.round(optimalMs * 0.9 * 2) / 2;
     const maxMs = Math.max(24, Math.ceil((targetMs * 1.38) / 2) * 2);
@@ -778,8 +795,60 @@
       maxMs,
       aligned: af.aligned,
       speedMult: af.speedMult,
-      networkDelta
+      networkDelta,
+      valveFlowBonus
     };
+  }
+
+  /**
+   * Computes interconnected barometric pressure (kPa) across every tower
+   * and the vault manifold average from flow speed, coupling links & valves.
+   */
+  function computePressureNetwork(levelState) {
+    if (!levelState || !levelState.relays) return 100;
+    let totalKpa = 0;
+    const count = levelState.relays.length || 1;
+
+    for (let i = 0; i < levelState.relays.length; i++) {
+      const r = levelState.relays[i];
+      const baseKpa = 100;
+      const flowKpa = (r.currentSpeedMs || 0) * 1.65;
+
+      let linkKpa = 0;
+      if (levelState.networkLinks) {
+        for (let j = 0; j < levelState.networkLinks.length; j++) {
+          const l = levelState.networkLinks[j];
+          if (l.to !== r.id) continue;
+          const src = findRotor(levelState, l.from);
+          if (!src) continue;
+          const f = clamp((computeRotorAirflow(src).speedMult - 0.35) / 0.65, 0, 1.25);
+          linkKpa += l.gain * f * 1.2;
+        }
+      }
+
+      let valveKpa = 0;
+      if (levelState.switches) {
+        for (let j = 0; j < levelState.switches.length; j++) {
+          const sw = levelState.switches[j];
+          if (!sw.pressureLinks) continue;
+          const openFrac = clamp(Math.abs(sw.angleDeg || 0) / 60, 0, 1.25);
+          for (let k = 0; k < sw.pressureLinks.length; k++) {
+            const pl = sw.pressureLinks[k];
+            if (pl.to === r.id) {
+              valveKpa += (pl.kpa !== undefined ? pl.kpa : (pl.gain || 0) * 2.5) * openFrac;
+            }
+          }
+        }
+      }
+
+      const kpa = clamp(baseKpa + flowKpa + linkKpa + valveKpa, 80, 199);
+      r.pressureKpa = Math.round(kpa);
+      r.pressureState = r.atTarget ? "OPTIMAL" : kpa < 118 ? "LOW" : "NOMINAL";
+      totalKpa += r.pressureKpa;
+    }
+
+    levelState.networkPressure = Math.round(totalKpa / count);
+    return levelState.networkPressure;
   }
 
   Cryo.Physics = {
@@ -791,6 +860,7 @@
     shortestAngleDiffDeg,
     computeRotorAirflow,
     computeTowerGauge,
+    computePressureNetwork,
     findRotor,
     aabbOverlap,
     getWindZoneState,

@@ -709,8 +709,12 @@
               : "tg-fill";
           node.mark.style.left = `${targetPct.toFixed(1)}%`;
           node.curr.textContent = currMs.toFixed(1);
-          node.tgt.textContent = `/ ${targetMs.toFixed(1)} m/s`;
-          node.state.textContent = r.completed ? "LOCK" : (r.atTarget ? "OK" : "TGT");
+          node.tgt.textContent = `/ ${targetMs.toFixed(1)}`;
+          node.state.textContent = r.completed
+            ? "LOCK"
+            : r.atTarget
+              ? `${r.pressureKpa || 100}kPa ✓`
+              : `${r.pressureKpa || 100}kPa`;
         }
         if (this._allTargetsBadge) {
           this._allTargetsBadge.classList.toggle("hidden", !levelState.allGaugesAtTarget);

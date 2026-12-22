@@ -1186,6 +1186,9 @@
         }
       }
 
+      // Recompute interconnected barometric pressure across every tower
+      Cryo.Physics.computePressureNetwork(this.levelState);
+
       // Detect when ALL tower gauges simultaneously reach their target values!
       const totalRelays = this.levelState.relays.length;
       const allReached = totalRelays > 0 && atTargetCount === totalRelays;

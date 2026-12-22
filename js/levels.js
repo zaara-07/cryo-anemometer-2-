@@ -706,8 +706,9 @@
         { x: 1870, y: 380, w: 260, h: 200, vx: 280, vy: -100, rotorId: "r4", mode: "steady", label: "EXIT JET" }
       ],
       switches: [
-        { id: "v7a", x: 1010, y: 390, label: "VALVE 7A" },
-        { id: "v7b", x: 1010, y: 760, label: "VALVE 7B" }
+        { id: "v7a", x: 1010, y: 390, label: "VALVE 7A", pressureLinks: [{ to: "r2", gain: 2.0, kpa: 8 }] },
+        { id: "v7b", x: 1010, y: 760, label: "VALVE 7B", pressureLinks: [{ to: "r3", gain: 2.5, kpa: 10 }] },
+        { id: "v7c", x: 1640, y: 580, label: "VALVE 7C", pressureLinks: [{ to: "r4", gain: 2.5, kpa: 10 }, { to: "r1", gain: 1.5, kpa: 6 }] }
       ],
       relays: [
         { id: "r1", x: 480, y: 660, label: "M-01", targetAngle: 30, startAngle: 175, targetMs: 26.5 },
@@ -732,6 +733,103 @@
         { x: 1120, y: 760, text: "M-03 FEEDS M-01 & M-04" }
       ],
       gate: { x: 2210, y: 580 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 8 — Cryo Pressure Core (5 Towers, 4 Frost Valves, Full Matrix)
+       Interconnected barometric pressure puzzle with directional conduits.
+       ---------------------------------------------------------------------- */
+    {
+      id: 8,
+      code: "SECTOR 08",
+      name: "Cryo Pressure Core",
+      description: "Balance five coupled towers and four frost valves across an interconnected barometric pressure matrix.",
+      theme: "aurora",
+      empConfig: { interval: 13.0, warningTime: 3.0, lockDuration: 5.2 },
+      width: 2680,
+      height: 1160,
+      parTime: 112,
+      timeLimit: 240,
+      baseWind: { x: 20, y: 0 },
+      spawn: { x: 95, y: 740 },
+      platforms: [
+        { x: 0, y: 800, w: 300, h: 380, kind: "rock" },
+        { x: 0, y: 0, w: 42, h: 1160, kind: "rock" },
+        { x: 2638, y: 0, w: 42, h: 1160, kind: "rock" },
+        // P-01 West Primary deck (+ Valve 8A)
+        { x: 340, y: 700, w: 300, h: 480, kind: "rock" },
+        // P-02 North Feed catwalk (+ Valve 8B)
+        { x: 880, y: 400, w: 360, h: 42, kind: "ice", oneWay: true },
+        // P-03 South Feed deck (+ Valve 8C)
+        { x: 880, y: 820, w: 360, h: 360, kind: "rock" },
+        // P-04 Central Core spire (+ Valve 8D)
+        { x: 1460, y: 600, w: 380, h: 580, kind: "rock" },
+        // P-05 East Pressure Output & Final Airlock
+        { x: 2060, y: 500, w: 620, h: 680, kind: "rock" }
+      ],
+      brittles: [
+        { isMoving: true, startX: 655, startY: 540, endX: 775, endY: 455, w: 108, h: 24, period: 4.5, offset: 0, dangerOffset: 0.6 },
+        { isMoving: true, startX: 1855, startY: 580, endX: 1965, endY: 515, w: 108, h: 24, period: 4.6, offset: 1.4, dangerOffset: 2.9 }
+      ],
+      mists: [
+        { x: 1280, y: 420, w: 135, h: 24 },
+        { x: 1290, y: 740, w: 130, h: 24 }
+      ],
+      movers: [],
+      hazards: [
+        { x: 405, y: 678, w: 58, h: 22, dir: "up" },
+        { x: 1525, y: 578, w: 64, h: 22, dir: "up" },
+        { x: 2150, y: 478, w: 68, h: 22, dir: "up" }
+      ],
+      networkLinks: [
+        { from: "r1", to: "r2", gain: 4.5, label: "+4.5" },
+        { from: "r1", to: "r3", gain: 4.0, label: "+4.0" },
+        { from: "r2", to: "r4", gain: 4.5, label: "+4.5" },
+        { from: "r2", to: "r3", gain: -2.0, label: "-2.0" },
+        { from: "r2", to: "r5", gain: 2.0, label: "+2.0" },
+        { from: "r3", to: "r4", gain: 4.0, label: "+4.0" },
+        { from: "r3", to: "r1", gain: 2.5, label: "+2.5" },
+        { from: "r4", to: "r5", gain: 5.5, label: "+5.5" },
+        { from: "r4", to: "r2", gain: 2.0, label: "+2.0" }
+      ],
+      windZones: [
+        { x: 600, y: 340, w: 280, h: 350, vx: 160, vy: -520, rotorId: "r1", mode: "steady", label: "PRIMARY DUCT" },
+        { x: 1240, y: 310, w: 260, h: 230, vx: 320, vy: -110, rotorId: "r2", mode: "steady", label: "UPPER FEED" },
+        { x: 1240, y: 650, w: 240, h: 200, vx: 300, vy: -160, rotorId: "r3", mode: "steady", label: "LOWER FEED" },
+        { x: 1560, y: 240, w: 210, h: 360, vx: 0, vy: -560, rotorId: "r4", mode: "steady", label: "CORE LIFT" },
+        { x: 2230, y: 300, w: 250, h: 200, vx: 290, vy: -120, rotorId: "r5", mode: "steady", label: "PRESSURE EXIT" }
+      ],
+      switches: [
+        { id: "v8a", x: 390, y: 700, label: "VALVE 8A", pressureLinks: [{ to: "r1", gain: 2.0, kpa: 9 }] },
+        { id: "v8b", x: 960, y: 400, label: "VALVE 8B", pressureLinks: [{ to: "r2", gain: 2.5, kpa: 10 }, { to: "r5", gain: 1.5, kpa: 6 }] },
+        { id: "v8c", x: 960, y: 820, label: "VALVE 8C", pressureLinks: [{ to: "r3", gain: 3.5, kpa: 12 }] },
+        { id: "v8d", x: 1750, y: 600, label: "VALVE 8D", pressureLinks: [{ to: "r5", gain: 2.5, kpa: 10 }, { to: "r4", gain: 2.0, kpa: 8 }] }
+      ],
+      relays: [
+        { id: "r1", x: 520, y: 700, label: "P-01", targetAngle: 20, startAngle: 165, targetMs: 25.5 },
+        { id: "r2", x: 1085, y: 400, label: "P-02", targetAngle: 80, startAngle: 230, targetMs: 20.5 },
+        { id: "r3", x: 1085, y: 820, label: "P-03", targetAngle: 325, startAngle: 160, targetMs: 19.0 },
+        { id: "r4", x: 1645, y: 600, label: "P-04", targetAngle: 0, startAngle: 150, targetMs: 30.0 },
+        { id: "r5", x: 2280, y: 500, label: "P-05", targetAngle: 55, startAngle: 215, targetMs: 21.5 }
+      ],
+      cores: [
+        { id: "c1", x: 740, y: 360 },
+        { id: "c2", x: 1350, y: 540 },
+        { id: "c3", x: 1645, y: 260 }
+      ],
+      checkpoints: [
+        { x: 520, y: 700 },
+        { x: 1085, y: 400 },
+        { x: 1085, y: 820 },
+        { x: 1645, y: 600 },
+        { x: 2280, y: 500 }
+      ],
+      signs: [
+        { x: 210, y: 800, text: "BALANCE PRESSURE MATRIX" },
+        { x: 1085, y: 820, text: "OPEN 8C TO OFFSET P-02" },
+        { x: 1645, y: 600, text: "FEED P-04 & P-05 → EXIT" }
+      ],
+      gate: { x: 2530, y: 500 }
     }
   ];
 
@@ -802,6 +900,7 @@
       ),
       switchStates,
       valveAngles: {},
+      networkPressure: 100,
       networkLinks: (level.networkLinks || []).map((l) => Object.assign({}, l)),
       relays: (level.relays || []).map((r, i) => {
         const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;

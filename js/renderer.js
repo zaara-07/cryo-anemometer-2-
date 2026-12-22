@@ -1362,7 +1362,7 @@
         const rad = (deg * Math.PI) / 180;
         const engaged = sw.hovered || sw.dragging || sw.feedbackTimer > 0;
 
-        // Subtle dashed link line connecting valve to controlled airflow duct
+        // Subtle dashed link line connecting valve to controlled airflow duct & pressure targets
         for (let z = 0; z < levelState.windZones.length; z++) {
           const zone = levelState.windZones[z];
           if (zone.switchId === sw.id && zone.shape !== "vortex") {
@@ -1376,6 +1376,26 @@
             ctx.beginPath();
             ctx.moveTo(hubX, hubY);
             ctx.lineTo(zone.x + zone.w * 0.5, zone.y + zone.h * 0.65);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
+        }
+        if (sw.pressureLinks) {
+          for (let k = 0; k < sw.pressureLinks.length; k++) {
+            const pl = sw.pressureLinks[k];
+            const tgt = Cryo.Physics.findRotor(levelState, pl.to);
+            if (!tgt) continue;
+            ctx.save();
+            ctx.strokeStyle = active
+              ? "rgba(94, 234, 212, 0.55)"
+              : "rgba(251, 191, 36, 0.22)";
+            ctx.lineWidth = active ? 2.0 : 1.3;
+            ctx.setLineDash([5, 6]);
+            ctx.lineDashOffset = -time * (active ? 34 : 14);
+            ctx.beginPath();
+            ctx.moveTo(hubX, hubY);
+            ctx.lineTo(tgt.x, tgt.y - 74);
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.restore();
@@ -1772,7 +1792,7 @@
         ctx.textAlign = "center";
         ctx.font = "700 8px 'Cascadia Mono', Consolas, monospace";
         ctx.fillStyle = r.atTarget ? "#99f6e4" : "rgba(148, 224, 245, 0.78)";
-        ctx.fillText(r.label, gx + 23, gy + gh + 11);
+        ctx.fillText(`${r.label} · ${r.pressureKpa || 100}kPa`, gx + 23, gy + gh + 11);
 
         // EMP warning / active lock feedback on rotor hub
         this._drawEmpOverlay(ctx, hubX, hubY, 34, r, isEmpTarget, levelState.emp, time);
@@ -1821,6 +1841,31 @@
         ctx.quadraticCurveTo(cx, cy, x2, y2);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Traveling directional arrowheads along the quadratic conduit curve
+        const arrowCount = isPos ? 2 : 1;
+        for (let a = 0; a < arrowCount; a++) {
+          const dir = isPos ? 1 : -1;
+          let t = ((time * (0.28 + af.speedMult * 0.22) * dir + a * 0.5) % 1 + 1) % 1;
+          const omt = 1 - t;
+          const px = omt * omt * x1 + 2 * omt * t * cx + t * t * x2;
+          const py = omt * omt * y1 + 2 * omt * t * cy + t * t * y2;
+          const tx = 2 * omt * (cx - x1) + 2 * t * (x2 - cx);
+          const ty = 2 * omt * (cy - y1) + 2 * t * (y2 - cy);
+          const ang = Math.atan2(ty * dir, tx * dir);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(ang);
+          ctx.fillStyle = isPos ? "#99f6e4" : "#fde68a";
+          ctx.globalAlpha = focus ? 0.98 : 0.72;
+          ctx.beginPath();
+          ctx.moveTo(7, 0);
+          ctx.lineTo(-4, -4.5);
+          ctx.lineTo(-4, 4.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
 
         // Midpoint flow-delta badge showing exact coupling gain (+4.5 / -2.5)
         const bx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
