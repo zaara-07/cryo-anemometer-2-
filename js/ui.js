@@ -64,6 +64,8 @@
         timeLimit: byId("hud-time-limit"),
         modeDot: byId("hud-mode-dot"),
         modeText: byId("hud-mode-text"),
+        envPill: byId("hud-env-status"),
+        envText: byId("hud-env-text"),
         empPill: byId("hud-emp-status"),
         empText: byId("hud-emp-text"),
         interPill: byId("hud-interaction"),
@@ -617,6 +619,28 @@
       if (this.els.timeLimit && levelState.level.timeLimit) {
         const rem = levelState.level.timeLimit - elapsedTime;
         this.els.timeLimit.classList.toggle("warn", rem <= 25);
+      }
+
+      // Live ambient pressure fluctuation warning / delta pill
+      if (this.els.envPill && levelState.pressureWave) {
+        const pw = levelState.pressureWave;
+        this.els.envPill.classList.toggle("hidden", !pw.enabled || levelState.allTargetsAnnounced);
+        if (pw.enabled && !levelState.allTargetsAnnounced) {
+          if (pw.phase === "warning") {
+            this.els.envPill.className = "hud-panel hud-env-pill warning";
+            const nextLbl = pw.nextState === "high" ? "SURGE" : pw.nextState === "low" ? "DROP" : "NORM";
+            this.els.envText.textContent = `${nextLbl} ${pw.countdown.toFixed(1)}s`;
+          } else if (pw.state === "low") {
+            this.els.envPill.className = "hud-panel hud-env-pill low";
+            this.els.envText.textContent = `LOW ${pw.deltaMs.toFixed(1)} m/s`;
+          } else if (pw.state === "high") {
+            this.els.envPill.className = "hud-panel hud-env-pill high";
+            this.els.envText.textContent = `HIGH +${pw.deltaMs.toFixed(1)} m/s`;
+          } else {
+            this.els.envPill.className = "hud-panel hud-env-pill";
+            this.els.envText.textContent = `${levelState.networkPressure || 100} kPa`;
+          }
+        }
       }
 
       // Live EMP pulse countdown / lock indicator pill

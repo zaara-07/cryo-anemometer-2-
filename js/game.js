@@ -545,11 +545,27 @@
             Cryo.Particles.spawnRing(sw.x, sw.y - 52, 48, "#5eead4", 0.34, 2.4);
           }
         }
-        // Periodic auto-reversing frost valve logic!
+        // Periodic auto-reversing frost valve logic with 3.0s pre-reversal warnings!
         if (sw.autoReverseInterval && !this.levelState.allTargetsAnnounced) {
           sw.autoReverseTimer = (sw.autoReverseTimer || sw.autoReverseInterval) - dt;
+          if (sw.autoReverseTimer <= 2.6 && sw.autoReverseTimer > 1.1 && sw.warnStage < 1) {
+            sw.warnStage = 1;
+            Cryo.Audio.playValveWarn();
+            Cryo.Particles.spawnBurst(sw.x, sw.y - 52, 5, {
+              color: "#fde68a",
+              minSpeed: 28,
+              maxSpeed: 80,
+              size: 2.2,
+              life: 0.28,
+              gravity: 30
+            });
+          } else if (sw.autoReverseTimer <= 1.1 && sw.autoReverseTimer > 0 && sw.warnStage < 2) {
+            sw.warnStage = 2;
+            Cryo.Audio.playValveWarn();
+          }
           if (sw.autoReverseTimer <= 0) {
             sw.autoReverseTimer = sw.autoReverseInterval;
+            sw.warnStage = 0;
             this.levelState.switchStates[sw.id] = !this.levelState.switchStates[sw.id];
             const reversed = this.levelState.switchStates[sw.id];
             sw.targetAngleDeg = reversed ? 60 : -60;
@@ -1201,6 +1217,9 @@
         }
       }
 
+      // Ambient facility-wide pressure fluctuation cycle with pre-shift warnings
+      this._updatePressureWave(dt);
+
       // Recompute interconnected barometric pressure across every tower
       Cryo.Physics.computePressureNetwork(this.levelState);
 
@@ -1269,6 +1288,55 @@
           py < g.y + 8
         ) {
           this._completeLevel();
+        }
+      }
+    }
+
+    _updatePressureWave(dt) {
+      const pw = this.levelState.pressureWave;
+      if (!pw || !pw.enabled || this.levelState.allTargetsAnnounced) return;
+
+      pw.flash = Math.max(0, pw.flash - dt * 2.0);
+      pw.countdown -= dt;
+
+      if (pw.countdown <= pw.warningTime && pw.countdown > 0) {
+        pw.phase = "warning";
+        const isHigh = pw.nextState === "high";
+        if (pw.countdown <= 2.7 && pw.countdown > 1.1 && pw.warnStage < 1) {
+          pw.warnStage = 1;
+          Cryo.Audio.playEnvWarning(isHigh);
+        } else if (pw.countdown <= 1.1 && pw.warnStage < 2) {
+          pw.warnStage = 2;
+          Cryo.Audio.playEnvWarning(isHigh);
+        }
+      } else if (pw.countdown <= 0) {
+        pw.state = pw.nextState;
+        pw.nextState =
+          pw.state === "nominal"
+            ? "low"
+            : pw.state === "low"
+              ? "high"
+              : "nominal";
+        pw.countdown = pw.interval;
+        pw.phase = pw.state === "nominal" ? "calm" : "active";
+        pw.warnStage = 0;
+        pw.flash = 0.85;
+
+        if (pw.state === "high") {
+          pw.deltaMs = 2.0;
+          pw.deltaKpa = 14;
+          Cryo.Audio.playPressureShift(true);
+          Cryo.UI.showToast("PRESSURE SURGE (+2.0 m/s · +14 kPa) — SYNC WINDOW", 2200);
+        } else if (pw.state === "low") {
+          pw.deltaMs = -1.8;
+          pw.deltaKpa = -12;
+          Cryo.Audio.playPressureShift(false);
+          Cryo.UI.showToast("PRESSURE DROP (-1.8 m/s · -12 kPa) — ALIGN ROTORS", 2200);
+        } else {
+          pw.deltaMs = 0;
+          pw.deltaKpa = 0;
+          Cryo.Audio.playPressureShift(true);
+          Cryo.UI.showToast("PRESSURE NOMINAL — STEADY CALIBRATION", 1700);
         }
       }
     }

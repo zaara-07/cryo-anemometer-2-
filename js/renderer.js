@@ -107,9 +107,10 @@
       // 7. Foreground shimmering ice crystals & frost dust
       this._drawIceParticles(ctx, theme, time);
 
-      // 8. Subtle crystalline corner frost glow frame + EMP surge edge flash
+      // 8. Subtle crystalline corner frost glow frame + EMP & pressure wave edge flash
       this._drawFrostFrame(ctx, theme);
       this._drawEmpEdgeFlash(ctx, levelState, time);
+      this._drawPressureWaveFlash(ctx, levelState, time);
 
       // 9. Off-screen objective pointers while actively playing
       if (!isTitlePreview) {
@@ -576,6 +577,29 @@
       ctx.globalAlpha = 0.06;
       ctx.fillRect(0, this.height - 3, this.width, 3);
       ctx.globalAlpha = 1;
+    }
+
+    _drawPressureWaveFlash(ctx, levelState, time) {
+      const pw = levelState.pressureWave;
+      if (!pw || !pw.enabled) return;
+      let color = null;
+      let alpha = 0;
+      if (pw.flash > 0.02) {
+        color = pw.state === "low" ? "251, 146, 60" : "45, 212, 191";
+        alpha = pw.flash * 0.22;
+      } else if (pw.phase === "warning") {
+        color = pw.nextState === "low" ? "251, 191, 36" : "56, 216, 255";
+        alpha = 0.06 + Math.abs(Math.sin(time * 8)) * 0.1;
+      }
+      if (!color || alpha <= 0.01) return;
+
+      ctx.save();
+      const gradTop = ctx.createLinearGradient(0, 0, 0, 56);
+      gradTop.addColorStop(0, `rgba(${color}, ${alpha.toFixed(3)})`);
+      gradTop.addColorStop(1, `rgba(${color}, 0)`);
+      ctx.fillStyle = gradTop;
+      ctx.fillRect(0, 0, this.width, 56);
+      ctx.restore();
     }
 
     _drawEmpEdgeFlash(ctx, levelState, time) {
@@ -1627,14 +1651,25 @@
           ctx.fillText(badgeText, hubX, hubY - 36);
         }
 
-        // Auto-reversing countdown ring for periodic reversing reactor valves
+        // Auto-reversing countdown ring + warning badge for timed reversing valves
         if (sw.autoReverseInterval) {
-          const frac = Math.max(0, Math.min(1, (sw.autoReverseTimer || 0) / sw.autoReverseInterval));
-          ctx.strokeStyle = frac < 0.25 ? "#f0abfc" : "rgba(251, 191, 36, 0.72)";
-          ctx.lineWidth = 2.6;
+          const rem = Math.max(0, sw.autoReverseTimer || 0);
+          const frac = Math.max(0, Math.min(1, rem / sw.autoReverseInterval));
+          const warnFlip = rem <= 3.0;
+          ctx.strokeStyle = warnFlip
+            ? (Math.sin(time * 18) > 0 ? "#f0abfc" : "#fde68a")
+            : "rgba(251, 191, 36, 0.72)";
+          ctx.lineWidth = warnFlip ? 3.2 : 2.5;
           ctx.beginPath();
           ctx.arc(hubX, hubY, 32, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
           ctx.stroke();
+
+          if (warnFlip && !showPill) {
+            ctx.font = "700 9px 'Cascadia Mono', Consolas, monospace";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#fde68a";
+            ctx.fillText(`FLIP ${rem.toFixed(1)}s`, hubX, hubY - 49);
+          }
         }
 
         // EMP warning / active lock feedback on valve

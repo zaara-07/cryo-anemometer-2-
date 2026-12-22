@@ -892,7 +892,13 @@
       }
     }
 
-    rawMs += networkDelta + valveFlowBonus;
+    // Apply ambient facility-wide pressure fluctuation delta
+    const waveDeltaMs =
+      levelState && levelState.pressureWave && levelState.pressureWave.enabled
+        ? levelState.pressureWave.deltaMs || 0
+        : 0;
+
+    rawMs += networkDelta + valveFlowBonus + waveDeltaMs;
 
     const targetMs = relay.targetMs !== undefined ? relay.targetMs : Math.round(optimalMs * 0.9 * 2) / 2;
     const maxMs = Math.max(24, Math.ceil((targetMs * 1.38) / 2) * 2);
@@ -954,7 +960,11 @@
         }
       }
 
-      const kpa = clamp(baseKpa + flowKpa + linkKpa + valveKpa, 80, 199);
+      const waveKpa =
+        levelState.pressureWave && levelState.pressureWave.enabled
+          ? levelState.pressureWave.deltaKpa || 0
+          : 0;
+      const kpa = clamp(baseKpa + flowKpa + linkKpa + valveKpa + waveKpa, 80, 199);
       r.pressureKpa = Math.round(kpa);
       r.pressureState = r.atTarget ? "OPTIMAL" : kpa < 118 ? "LOW" : "NOMINAL";
       totalKpa += r.pressureKpa;

@@ -532,6 +532,60 @@ body {
   pointer-events: auto;
 }
 
+.hud-env-pill {
+  padding: 7px 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #bae6fd;
+  border-color: rgba(103, 232, 249, 0.34);
+  pointer-events: none;
+}
+
+.hud-env-pill.warning {
+  color: #fef08a;
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.34);
+  animation: livePulse 0.7s ease-in-out infinite;
+}
+
+.hud-env-pill.low {
+  color: #fed7aa;
+  border-color: #fb923c;
+}
+
+.hud-env-pill.high {
+  color: #99f6e4;
+  border-color: #2dd4bf;
+}
+
+.env-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 7px #38bdf8;
+}
+
+.hud-env-pill.warning .env-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 8px #fbbf24;
+}
+
+.hud-env-pill.low .env-dot {
+  background: #fb923c;
+  box-shadow: 0 0 8px #fb923c;
+}
+
+.hud-env-pill.high .env-dot {
+  background: #2dd4bf;
+  box-shadow: 0 0 8px #2dd4bf;
+}
+
 .hud-emp-pill {
   padding: 7px 11px;
   display: flex;

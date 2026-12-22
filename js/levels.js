@@ -606,7 +606,7 @@
       ],
       switches: [
         { id: "v6a", x: 1805, y: 820, label: "VALVE 6A" },
-        { id: "v6b", x: 750, y: 500, label: "VALVE 6B" },
+        { id: "v6b", x: 750, y: 500, label: "VALVE 6B", autoReverseInterval: 13.0 },
         { id: "v6c", x: 2260, y: 480, label: "VALVE 6C" }
       ],
       relays: [
@@ -801,8 +801,8 @@
       ],
       switches: [
         { id: "v8a", x: 390, y: 700, label: "VALVE 8A", pressureLinks: [{ to: "r1", gain: 2.0, kpa: 9 }] },
-        { id: "v8b", x: 960, y: 400, label: "VALVE 8B", pressureLinks: [{ to: "r2", gain: 2.5, kpa: 10 }, { to: "r5", gain: 1.5, kpa: 6 }] },
-        { id: "v8c", x: 960, y: 820, label: "VALVE 8C", pressureLinks: [{ to: "r3", gain: 3.5, kpa: 12 }] },
+        { id: "v8b", x: 960, y: 400, label: "VALVE 8B", autoReverseInterval: 12.0, pressureLinks: [{ to: "r2", gain: 2.5, kpa: 10 }, { to: "r5", gain: 1.5, kpa: 6 }] },
+        { id: "v8c", x: 960, y: 820, label: "VALVE 8C", autoReverseInterval: 13.5, pressureLinks: [{ to: "r3", gain: 3.5, kpa: 12 }] },
         { id: "v8d", x: 1750, y: 600, label: "VALVE 8D", pressureLinks: [{ to: "r5", gain: 2.5, kpa: 10 }, { to: "r4", gain: 2.0, kpa: 8 }] }
       ],
       relays: [
@@ -996,6 +996,7 @@
           angleDeg: 0,
           targetAngleDeg: 0,
           autoReverseTimer: s.autoReverseInterval || 0,
+          warnStage: 0,
           hovered: false,
           dragging: false,
           feedbackTimer: 0,
@@ -1009,6 +1010,19 @@
       switchStates,
       valveAngles: {},
       networkPressure: 100,
+      pressureWave: {
+        enabled: !level.isTutorial && level.id >= 3,
+        interval: Math.max(10.5, 16.5 - (level.id || 0) * 0.65),
+        warningTime: 3.0,
+        countdown: 12.0,
+        state: "nominal", // "nominal" | "high" | "low"
+        nextState: "low",
+        phase: "calm", // "calm" | "warning" | "active"
+        deltaMs: 0,
+        deltaKpa: 0,
+        warnStage: 0,
+        flash: 0
+      },
       networkLinks: (level.networkLinks || []).map((l) => Object.assign({}, l)),
       barriers: (level.barriers || []).map((b) =>
         Object.assign({}, b, { angle: b.offset || 0, hitCooldown: 0 })

@@ -272,6 +272,25 @@
       this._playTone(720, 0.18, "sine", 0.04, 480, 0.04);
     }
 
+    playEnvWarning(isHigh) {
+      const f1 = isHigh ? 520 : 420;
+      const f2 = isHigh ? 780 : 310;
+      this._playTone(f1, 0.12, "sine", 0.06, f2);
+      this._playTone(f2, 0.12, "triangle", 0.045, f1, 0.12);
+    }
+
+    playPressureShift(isHigh) {
+      if (isHigh) {
+        this._playTone(260, 0.28, "triangle", 0.08, 520);
+      } else {
+        this._playTone(440, 0.32, "triangle", 0.08, 195);
+      }
+    }
+
+    playValveWarn() {
+      this._playTone(740, 0.07, "square", 0.045, 580);
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);
