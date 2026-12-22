@@ -1476,6 +1476,74 @@
           ctx.fillText(r.completed ? "LOCKED" : r.label, hubX, hubY - 40);
         }
 
+        // Individual In-World Tower Wind-Speed Pressure Gauge
+        const maxMs = r.maxMs || 28;
+        const targetMs = r.targetMs || 18;
+        const currMs = r.currentSpeedMs !== undefined ? r.currentSpeedMs : 0;
+        const fillFrac = Cryo.Physics.clamp(currMs / maxMs, 0, 1);
+        const targetFrac = Cryo.Physics.clamp(targetMs / maxMs, 0.08, 0.96);
+
+        const gx = hubX + 46;
+        const gy = hubY - 30;
+        const gw = 12;
+        const gh = 58;
+
+        // Backing plate for crisp legibility
+        ctx.fillStyle = "rgba(5, 16, 28, 0.86)";
+        ctx.strokeStyle = r.atTarget ? "#5eead4" : "rgba(103, 232, 249, 0.38)";
+        ctx.lineWidth = r.atTarget ? 1.6 : 1.1;
+        this._roundRect(ctx, gx - 5, gy - 6, 56, gh + 22, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tube track
+        ctx.fillStyle = "rgba(12, 34, 54, 0.9)";
+        this._roundRect(ctx, gx, gy, gw, gh, 3);
+        ctx.fill();
+
+        // Dynamic speed fill bar
+        const fillH = gh * fillFrac;
+        const barColor = r.atTarget
+          ? "#2dd4bf"
+          : fillFrac >= targetFrac * 0.72
+            ? "#fbbf24"
+            : "#38bdf8";
+        ctx.fillStyle = barColor;
+        if (fillH > 1) {
+          this._roundRect(ctx, gx + 1.5, gy + gh - fillH + 1, gw - 3, Math.max(2, fillH - 2), 2);
+          ctx.fill();
+        }
+
+        // Required target speed threshold marker line
+        const targetY = gy + gh - gh * targetFrac;
+        ctx.strokeStyle = r.atTarget ? "#ccfbf1" : "#fde68a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(gx - 3, targetY);
+        ctx.lineTo(gx + gw + 4, targetY);
+        ctx.stroke();
+
+        // Clear numeric readout: current speed & required target speed
+        ctx.textAlign = "left";
+        ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
+        ctx.fillStyle = r.atTarget ? "#99f6e4" : "#e0f7ff";
+        ctx.fillText(currMs.toFixed(1), gx + gw + 6, gy + 18);
+
+        ctx.font = "700 8px 'Cascadia Mono', Consolas, monospace";
+        ctx.fillStyle = r.atTarget ? "#5eead4" : "#fde68a";
+        ctx.fillText(`/${targetMs.toFixed(1)}`, gx + gw + 6, gy + 31);
+
+        ctx.fillStyle = "rgba(148, 224, 245, 0.7)";
+        ctx.fillText("m/s", gx + gw + 6, gy + 43);
+
+        ctx.fillStyle = r.atTarget ? "#5eead4" : "rgba(186, 230, 253, 0.6)";
+        ctx.fillText(r.atTarget ? "OK ✓" : "TGT", gx + gw + 6, gy + gh - 2);
+
+        ctx.textAlign = "center";
+        ctx.font = "700 8px 'Cascadia Mono', Consolas, monospace";
+        ctx.fillStyle = r.atTarget ? "#99f6e4" : "rgba(148, 224, 245, 0.78)";
+        ctx.fillText(r.label, gx + 23, gy + gh + 11);
+
         ctx.restore();
       }
     }

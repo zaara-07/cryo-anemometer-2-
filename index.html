@@ -37,27 +37,30 @@
         </div>
       </div>
 
-      <!-- Top-Center: Sector Info & Relay Pips -->
-      <div class="hud-panel hud-sector">
-        <div class="sector-top">
-          <span id="hud-level-badge" class="sector-badge">SECTOR 01</span>
-          <span id="hud-level-name" class="sector-name">Frostline Outpost</span>
+      <!-- Top-Center: Sector Info, Relay Pips & Individual Tower Wind Gauges -->
+      <div class="hud-center-stack">
+        <div class="hud-panel hud-sector">
+          <div class="sector-top">
+            <span id="hud-level-badge" class="sector-badge">SECTOR 01</span>
+            <span id="hud-level-name" class="sector-name">Frostline Outpost</span>
+          </div>
+          <div class="sector-progress">
+            <div class="relay-group" title="Anemometer Relays calibrated">
+              <span class="mini-label">RELAYS</span>
+              <div id="hud-relay-pips" class="pip-row"></div>
+            </div>
+            <div class="divider-v"></div>
+            <div class="core-group" title="Cryo Cores collected">
+              <span class="mini-label">CORES</span>
+              <div id="hud-core-pips" class="pip-row"></div>
+            </div>
+            <div class="divider-v"></div>
+            <div class="timer-group" title="Sector elapsed time">
+              <span id="hud-timer" class="hud-timer">00:00.0</span>
+            </div>
+          </div>
         </div>
-        <div class="sector-progress">
-          <div class="relay-group" title="Anemometer Relays calibrated">
-            <span class="mini-label">RELAYS</span>
-            <div id="hud-relay-pips" class="pip-row"></div>
-          </div>
-          <div class="divider-v"></div>
-          <div class="core-group" title="Cryo Cores collected">
-            <span class="mini-label">CORES</span>
-            <div id="hud-core-pips" class="pip-row"></div>
-          </div>
-          <div class="divider-v"></div>
-          <div class="timer-group" title="Sector elapsed time">
-            <span id="hud-timer" class="hud-timer">00:00.0</span>
-          </div>
-        </div>
+        <div id="hud-tower-gauges" class="hud-tower-gauges" aria-label="Tower wind-speed gauges"></div>
       </div>
 
       <!-- Top-Right: Controls / Utility Buttons -->

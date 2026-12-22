@@ -897,14 +897,24 @@
         }
       }
 
-      // Anemometer Relays
+      // Anemometer Relays & Individual Wind-Speed Gauges
       let maxTether = 0;
+      let atTargetCount = 0;
       const R = Cryo.Config.RELAY.RADIUS;
       for (let i = 0; i < this.levelState.relays.length; i++) {
         const r = this.levelState.relays[i];
         const hubX = r.x;
         const hubY = r.y - 74;
         const localW = Cryo.Physics.evaluateWindAt(hubX, hubY, this.levelState, this.worldTime);
+
+        // Compute deterministic tower gauge telemetry
+        const gInfo = Cryo.Physics.computeTowerGauge(r, this.levelState, this.worldTime);
+        r.targetMs = gInfo.targetMs;
+        r.maxMs = gInfo.maxMs;
+        r.currentSpeedMs += (gInfo.rawMs - r.currentSpeedMs) * Math.min(1, dt * 7.5);
+        r.atTarget = r.completed || r.currentSpeedMs >= r.targetMs - 0.1;
+        if (r.atTarget) atTargetCount++;
+
         // Respect player dragging/rotating the rotor cleanly!
         if (!r.dragging && Math.abs(r.manualSpinVel) < 0.15) {
           const ambientSpin = r.completed ? 9.0 : 0.45 + (localW.speed / 280) + r.progress * 3.8;
@@ -919,7 +929,7 @@
         if (dist <= R) {
           r.tetherActive = true;
           const windBonus = Cryo.Physics.clamp(this.player.windMs / 18, 0, 1) * Cryo.Config.RELAY.CALIBRATE_WIND_BONUS;
-          const alignMult = r.aligned ? 2.1 : 1.0;
+          const alignMult = r.atTarget ? 2.2 : (r.aligned ? 1.7 : 1.0);
           r.progress = Math.min(1, r.progress + (Cryo.Config.RELAY.CALIBRATE_BASE_RATE + windBonus) * alignMult * dt);
           maxTether = Math.max(maxTether, r.progress);
           if (r.progress >= 1) {
@@ -927,9 +937,51 @@
           }
         } else {
           r.tetherActive = false;
-          // Retain partial calibration progress so manual mouse spinning sticks!
-          r.progress = Math.max(0, r.progress - (r.feedbackTimer > 0 ? 0 : dt * 0.04));
+          // Holding gauge at target gently charges tower calibration too
+          if (r.atTarget) {
+            r.progress = Math.min(1, r.progress + dt * 0.28);
+          } else {
+            r.progress = Math.max(0, r.progress - (r.feedbackTimer > 0 ? 0 : dt * 0.04));
+          }
         }
+      }
+
+      // Detect when ALL tower gauges simultaneously reach their target values!
+      const totalRelays = this.levelState.relays.length;
+      const allReached = totalRelays > 0 && atTargetCount === totalRelays;
+      this.levelState.allGaugesAtTarget = allReached;
+
+      if (allReached && !this.levelState.allTargetsAnnounced) {
+        this.levelState.allTargetTimer += dt;
+        if (this.levelState.allTargetTimer >= 0.25) {
+          this.levelState.allTargetsAnnounced = true;
+          this.levelState.gate.unlocked = true;
+          this.shakeMag = Math.max(this.shakeMag, 6.5);
+          Cryo.Audio.playAllTargetsReached();
+          // Celebrate across every tower simultaneously!
+          for (let i = 0; i < totalRelays; i++) {
+            const tr = this.levelState.relays[i];
+            if (!tr.completed) {
+              tr.completed = true;
+              tr.progress = 1;
+              tr.tetherActive = false;
+            }
+            Cryo.Particles.spawnRing(tr.x, tr.y - 74, 118, "#5eead4", 0.62, 4);
+            Cryo.Particles.spawnBurst(tr.x, tr.y - 74, 16, {
+              color: "#99f6e4",
+              minSpeed: 70,
+              maxSpeed: 220,
+              gravity: 70,
+              life: 0.58
+            });
+          }
+          Cryo.UI.showToast(
+            "ALL TOWER GAUGES AT TARGET — AIRLOCK ENERGIZED",
+            3200
+          );
+        }
+      } else if (!allReached) {
+        this.levelState.allTargetTimer = 0;
       }
 
       // Update dynamic wind audio bed

@@ -57,6 +57,7 @@
         levelName: byId("hud-level-name"),
         relayPips: byId("hud-relay-pips"),
         corePips: byId("hud-core-pips"),
+        towerGauges: byId("hud-tower-gauges"),
         timer: byId("hud-timer"),
         modeDot: byId("hud-mode-dot"),
         modeText: byId("hud-mode-text"),
@@ -280,6 +281,48 @@
         pip.className = "pip core";
         this.els.corePips.appendChild(pip);
       }
+
+      // Build individual wind-speed gauge cards for every tower in this sector
+      this._towerGaugeNodes = [];
+      if (this.els.towerGauges) {
+        this.els.towerGauges.innerHTML = "";
+        for (let i = 0; i < levelState.relays.length; i++) {
+          const r = levelState.relays[i];
+          const card = document.createElement("div");
+          card.className = "tg-card";
+          const targetPct = Math.round(
+            Math.max(0.08, Math.min(0.96, (r.targetMs || 18) / (r.maxMs || 28))) * 100
+          );
+          card.innerHTML = `
+            <div class="tg-top">
+              <span class="tg-name">${r.label}</span>
+              <span class="tg-state">LOW</span>
+            </div>
+            <div class="tg-track">
+              <div class="tg-fill"></div>
+              <div class="tg-target-mark" style="left: ${targetPct}%"></div>
+            </div>
+            <div class="tg-vals">
+              <span class="tg-curr">0.0</span>
+              <span class="tg-tgt">/ ${(r.targetMs || 18).toFixed(1)} m/s</span>
+            </div>
+          `;
+          this.els.towerGauges.appendChild(card);
+          this._towerGaugeNodes.push({
+            card,
+            state: card.querySelector(".tg-state"),
+            fill: card.querySelector(".tg-fill"),
+            mark: card.querySelector(".tg-target-mark"),
+            curr: card.querySelector(".tg-curr"),
+            tgt: card.querySelector(".tg-tgt")
+          });
+        }
+        const badge = document.createElement("div");
+        badge.className = "tg-all-ok hidden";
+        badge.textContent = "ALL TARGETS OK";
+        this.els.towerGauges.appendChild(badge);
+        this._allTargetsBadge = badge;
+      }
     }
 
     updateHud(levelState, player, elapsedTime, interaction) {
@@ -331,6 +374,34 @@
       const cPips = this.els.corePips.children;
       for (let i = 0; i < cPips.length && i < levelState.cores.length; i++) {
         cPips[i].classList.toggle("active", levelState.cores[i].collected);
+      }
+
+      // Update every individual tower wind-speed gauge card
+      if (this._towerGaugeNodes) {
+        for (let i = 0; i < this._towerGaugeNodes.length && i < levelState.relays.length; i++) {
+          const r = levelState.relays[i];
+          const node = this._towerGaugeNodes[i];
+          const maxMs = r.maxMs || 28;
+          const targetMs = r.targetMs || 18;
+          const currMs = r.currentSpeedMs !== undefined ? r.currentSpeedMs : 0;
+          const pct = Math.max(0, Math.min(100, (currMs / maxMs) * 100));
+          const targetPct = Math.max(8, Math.min(96, (targetMs / maxMs) * 100));
+
+          node.card.classList.toggle("at-target", !!r.atTarget);
+          node.fill.style.width = `${pct.toFixed(1)}%`;
+          node.fill.className = r.atTarget
+            ? "tg-fill ok"
+            : currMs >= targetMs * 0.72
+              ? "tg-fill warn"
+              : "tg-fill";
+          node.mark.style.left = `${targetPct.toFixed(1)}%`;
+          node.curr.textContent = currMs.toFixed(1);
+          node.tgt.textContent = `/ ${targetMs.toFixed(1)} m/s`;
+          node.state.textContent = r.completed ? "LOCK" : (r.atTarget ? "OK" : "TGT");
+        }
+        if (this._allTargetsBadge) {
+          this._allTargetsBadge.classList.toggle("hidden", !levelState.allGaugesAtTarget);
+        }
       }
 
       // Live rotating Anemometer Dial canvas

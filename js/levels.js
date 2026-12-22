@@ -507,6 +507,23 @@
       relays: (level.relays || []).map((r, i) => {
         const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;
         const startDeg = (target + 135) % 360;
+        // Derive clear, consistent required target wind speed (m/s)
+        let linkedZone = null;
+        for (let z = 0; z < (level.windZones || []).length; z++) {
+          if (level.windZones[z].rotorId === r.id) {
+            linkedZone = level.windZones[z];
+            break;
+          }
+        }
+        const optMs = linkedZone
+          ? Math.hypot(linkedZone.vx || 0, linkedZone.vy || 0) / 22
+          : (r.baseMs || 18.0);
+        const targetMs =
+          r.targetMs !== undefined
+            ? r.targetMs
+            : Math.round(optMs * 0.88 * 2) / 2;
+        const maxMs = Math.max(24, Math.ceil((targetMs * 1.38) / 2) * 2);
+
         return Object.assign({}, r, {
           progress: 0,
           completed: false,
@@ -516,6 +533,10 @@
           aligned: false,
           manualSpinVel: 0,
           spinBoost: 0,
+          currentSpeedMs: optMs * 0.4,
+          targetMs,
+          maxMs,
+          atTarget: false,
           hovered: false,
           dragging: false,
           feedbackTimer: 0,
@@ -524,6 +545,9 @@
           tetherActive: false
         });
       }),
+      allGaugesAtTarget: false,
+      allTargetsAnnounced: false,
+      allTargetTimer: 0,
       cores: (level.cores || []).map((c) =>
         Object.assign({}, c, {
           collected: false,

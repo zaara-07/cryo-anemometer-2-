@@ -219,6 +219,13 @@
       this._playTone(987.77, 0.18, "triangle", 0.08, null, 0.04);
     }
 
+    playAllTargetsReached() {
+      const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      chord.forEach((n, idx) =>
+        this._playTone(n, 0.52, "triangle", 0.11, null, idx * 0.055)
+      );
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

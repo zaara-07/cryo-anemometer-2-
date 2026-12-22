@@ -637,6 +637,66 @@
     }
   }
 
+  /**
+   * Computes live wind-speed gauge telemetry for a single tower (relay).
+   * Guaranteed consistent with the Airflow Solver and valve/rotor states.
+   */
+  function computeTowerGauge(relay, levelState, time) {
+    const af = computeRotorAirflow(relay);
+    let rawMs = 0;
+    let optimalMs = relay.baseMs || 18.0;
+
+    // Look for primary duct controlled by this tower's cup rotor
+    let primaryZone = null;
+    if (levelState && levelState.windZones) {
+      for (let i = 0; i < levelState.windZones.length; i++) {
+        const z = levelState.windZones[i];
+        if (z.rotorId === relay.id) {
+          primaryZone = z;
+          break;
+        }
+      }
+    }
+
+    if (primaryZone) {
+      const baseSpeed = Math.hypot(primaryZone.vx || 0, primaryZone.vy || 0) / WIND_PX_PER_MS;
+      optimalMs = baseSpeed;
+      // Steady gauge readout reflects rotor alignment, spin boost & valve pressure
+      let valveMult = 1;
+      if (primaryZone.switchId && levelState.valveAngles && levelState.valveAngles[primaryZone.switchId] !== undefined) {
+        const vDeg = clamp(levelState.valveAngles[primaryZone.switchId], -90, 90);
+        valveMult = 1 + (Math.abs(vDeg) / 90) * 0.18;
+      }
+      if (primaryZone.switchId && levelState.switchStates && levelState.switchStates[primaryZone.switchId] && primaryZone.altVx !== undefined) {
+        optimalMs = Math.hypot(primaryZone.altVx, primaryZone.altVy !== undefined ? primaryZone.altVy : primaryZone.vy) / WIND_PX_PER_MS;
+        rawMs = optimalMs * af.speedMult * valveMult;
+      } else {
+        rawMs = baseSpeed * af.speedMult * valveMult;
+      }
+    } else {
+      // Standalone tower gauge driven directly by rotor alignment + local wind
+      const hubWind = evaluateWindAt(relay.x, relay.y - 74, levelState, time);
+      const localBoost = Math.min(4.0, hubWind.speed / (WIND_PX_PER_MS * 3));
+      rawMs = (relay.baseMs || 18.0) * af.speedMult + localBoost * 0.35;
+    }
+
+    const targetMs = relay.targetMs !== undefined ? relay.targetMs : Math.round(optimalMs * 0.9 * 2) / 2;
+    const maxMs = Math.max(24, Math.ceil((targetMs * 1.38) / 2) * 2);
+
+    // Completed/locked towers hold steady optimal target flow
+    if (relay.completed) {
+      rawMs = Math.max(rawMs, targetMs * 1.08);
+    }
+
+    return {
+      rawMs: clamp(rawMs, 0, maxMs),
+      targetMs,
+      maxMs,
+      aligned: af.aligned,
+      speedMult: af.speedMult
+    };
+  }
+
   Cryo.Physics = {
     ALIGN_TOLERANCE_DEG,
     WIND_PX_PER_MS,
@@ -645,6 +705,7 @@
     normalizeDeg,
     shortestAngleDiffDeg,
     computeRotorAirflow,
+    computeTowerGauge,
     findRotor,
     aabbOverlap,
     getWindZoneState,

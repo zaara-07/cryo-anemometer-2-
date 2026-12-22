@@ -210,17 +210,141 @@ body {
   color: var(--ice-cyan);
 }
 
-/* Top-center Sector Status */
-.hud-sector {
+/* Top-center Sector Status + Individual Tower Wind-Speed Gauges */
+.hud-center-stack {
   grid-column: 2;
   grid-row: 1;
   justify-self: center;
   align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.hud-sector {
   padding: 9px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
+}
+
+.hud-tower-gauges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tg-card {
+  min-width: 98px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(5, 16, 28, 0.8);
+  border: 1px solid rgba(103, 232, 249, 0.28);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.tg-card.at-target {
+  border-color: rgba(94, 234, 212, 0.8);
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.28);
+}
+
+.tg-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.tg-name {
+  color: var(--ice-bright);
+}
+
+.tg-state {
+  color: var(--amber-warn);
+}
+
+.tg-card.at-target .tg-state {
+  color: var(--aurora-green);
+}
+
+.tg-track {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: visible;
+}
+
+.tg-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: #38bdf8;
+  transition: width 90ms linear, background 150ms ease;
+}
+
+.tg-fill.warn {
+  background: #fbbf24;
+}
+
+.tg-fill.ok {
+  background: #2dd4bf;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.7);
+}
+
+.tg-target-mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  border-radius: 2px;
+  background: #fef3c7;
+  box-shadow: 0 0 5px rgba(254, 243, 199, 0.9);
+  transform: translateX(-1px);
+}
+
+.tg-vals {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+}
+
+.tg-curr {
+  color: var(--ice-bright);
+  font-weight: 700;
+}
+
+.tg-card.at-target .tg-curr {
+  color: #99f6e4;
+}
+
+.tg-all-ok {
+  align-self: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.34);
+  border: 1px solid #5eead4;
+  color: #ccfbf1;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.35);
 }
 
 .sector-top {
@@ -1392,10 +1516,13 @@ kbd {
     grid-template-rows: auto auto 1fr;
   }
 
-  .hud-sector {
+  .hud-center-stack {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
+  }
+
+  .hud-sector {
     padding: 6px 12px;
   }
 
