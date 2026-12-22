@@ -23,8 +23,22 @@
       const raw = global.localStorage.getItem(Cryo.Config.STORAGE_KEY);
       if (!raw) return createEmptySave();
       const parsed = JSON.parse(raw);
+      const validIds = new Set(Cryo.Levels.all.map((l) => String(l.id)));
+      const cleanLevels = {};
+      if (parsed.levels && typeof parsed.levels === "object") {
+        Object.keys(parsed.levels).forEach((k) => {
+          if (validIds.has(k)) {
+            cleanLevels[k] = parsed.levels[k];
+          }
+        });
+      }
+      const maxMainId = Cryo.Levels.all.reduce(
+        (m, l) => (!l.isTutorial && l.id > m ? l.id : m),
+        1
+      );
       return Object.assign(createEmptySave(), parsed, {
-        levels: parsed.levels || {}
+        unlockedMaxId: Math.max(1, Math.min(maxMainId, parsed.unlockedMaxId || 1)),
+        levels: cleanLevels
       });
     } catch (_err) {
       return createEmptySave();
