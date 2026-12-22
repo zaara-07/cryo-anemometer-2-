@@ -34,14 +34,27 @@
       this.restartPressed = false;
       this.mutePressed = false;
 
+      // Mouse / pointer state for interactive rotors & valves
+      this.mouse = {
+        x: 0,
+        y: 0,
+        inside: false,
+        down: false,
+        justPressed: false,
+        justReleased: false,
+        wheelDelta: 0
+      };
+
       this._prevJumpHeld = false;
       this._prevPulseHeld = false;
       this._bound = false;
+      this._canvas = null;
     }
 
-    attach() {
+    attach(canvas) {
       if (this._bound) return;
       this._bound = true;
+      this._canvas = canvas || document.getElementById("game-canvas");
 
       global.addEventListener("keydown", (e) => {
         const code = e.code;
@@ -70,6 +83,51 @@
       global.addEventListener("blur", () => {
         this.clearAll();
       });
+
+      // Pointer / Mouse controls for rotating cup rotors & valves
+      if (this._canvas) {
+        const updateCoords = (ev) => {
+          const rect = this._canvas.getBoundingClientRect();
+          this.mouse.x = ev.clientX - rect.left;
+          this.mouse.y = ev.clientY - rect.top;
+          this.mouse.inside = true;
+        };
+
+        this._canvas.addEventListener("pointermove", (ev) => {
+          updateCoords(ev);
+        });
+
+        this._canvas.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0 && ev.pointerType === "mouse") return;
+          updateCoords(ev);
+          Cryo.Audio.unlock();
+          this.mouse.down = true;
+          this.mouse.justPressed = true;
+        });
+
+        global.addEventListener("pointerup", () => {
+          if (this.mouse.down) {
+            this.mouse.down = false;
+            this.mouse.justReleased = true;
+          }
+        });
+
+        this._canvas.addEventListener("pointerleave", () => {
+          this.mouse.inside = false;
+        });
+
+        this._canvas.addEventListener(
+          "wheel",
+          (ev) => {
+            updateCoords(ev);
+            if (Math.abs(ev.deltaY) > 0) {
+              this.mouse.wheelDelta += Math.sign(ev.deltaY);
+              ev.preventDefault();
+            }
+          },
+          { passive: false }
+        );
+      }
 
       // Touch buttons
       const touchButtons = document.querySelectorAll("[data-touch]");
@@ -108,6 +166,40 @@
       this.jumpPressed = false;
       this.jumpReleased = false;
       this.pulsePressed = false;
+      this.mouse.down = false;
+      this.mouse.justPressed = false;
+      this.mouse.justReleased = false;
+      this.mouse.wheelDelta = 0;
+    }
+
+    isRotateCCW() {
+      return this.keys.has("KeyQ") || this.keys.has("BracketLeft");
+    }
+
+    isRotateCW() {
+      return this.keys.has("KeyC") || this.keys.has("BracketRight");
+    }
+
+    consumeMouseEvents() {
+      const ev = {
+        x: this.mouse.x,
+        y: this.mouse.y,
+        inside: this.mouse.inside,
+        down: this.mouse.down,
+        justPressed: this.mouse.justPressed,
+        justReleased: this.mouse.justReleased,
+        wheelDelta: this.mouse.wheelDelta
+      };
+      this.mouse.justPressed = false;
+      this.mouse.justReleased = false;
+      this.mouse.wheelDelta = 0;
+      return ev;
+    }
+
+    setCursor(style) {
+      if (this._canvas && this._canvas.style.cursor !== style) {
+        this._canvas.style.cursor = style;
+      }
     }
 
     isLeft() {

@@ -60,6 +60,11 @@
         timer: byId("hud-timer"),
         modeDot: byId("hud-mode-dot"),
         modeText: byId("hud-mode-text"),
+        interPill: byId("hud-interaction"),
+        interDot: byId("hud-inter-dot"),
+        interLabel: byId("hud-inter-label"),
+        interAngle: byId("hud-inter-angle"),
+        interStatus: byId("hud-inter-status"),
         toast: byId("hud-toast"),
 
         volWaves: byId("icon-vol-waves"),
@@ -277,10 +282,25 @@
       }
     }
 
-    updateHud(levelState, player, elapsedTime) {
+    updateHud(levelState, player, elapsedTime, interaction) {
       this.els.windSpeed.textContent = player.windMs.toFixed(1);
       this.els.rpm.textContent = Math.round(player.rpm).toString();
       this.els.timer.textContent = formatTime(elapsedTime);
+
+      // Live rotor/valve interaction telemetry pill
+      if (this.els.interPill) {
+        if (interaction && interaction.timer > 0) {
+          this.els.interLabel.textContent = interaction.label;
+          this.els.interAngle.textContent = interaction.angleText;
+          this.els.interStatus.textContent = interaction.status;
+          this.els.interDot.style.background = interaction.color;
+          this.els.interDot.style.boxShadow = `0 0 9px ${interaction.color}`;
+          this.els.interStatus.style.color = interaction.color;
+          this.els.interPill.classList.add("visible");
+        } else {
+          this.els.interPill.classList.remove("visible");
+        }
+      }
 
       // Pulse meter
       const ready = player.pulseCooldown <= 0;

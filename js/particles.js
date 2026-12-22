@@ -211,7 +211,7 @@
           const st = this.windStreaks[i];
           const z = levelState.windZones[st.zoneIndex];
           if (!z) continue;
-          const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates);
+          const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
           if (z.shape === "vortex") {
             const spin = z.spin || 1;
             const rate = zs.active ? (1.2 + zs.strength * 2.1) * st.speed : 0.25;

@@ -90,16 +90,23 @@
         </div>
       </div>
 
-      <!-- Bottom-Center: Compact transient status toast -->
+      <!-- Bottom-Center: Compact live interaction & status toasts -->
+      <div id="hud-interaction" class="hud-interaction" aria-live="polite">
+        <span class="inter-dot" id="hud-inter-dot"></span>
+        <span id="hud-inter-label" class="inter-label">ROTOR A-01</span>
+        <span id="hud-inter-angle" class="inter-angle">0°</span>
+        <span id="hud-inter-status" class="inter-status">ALIGNED</span>
+      </div>
       <div id="hud-toast" class="hud-toast" aria-live="polite"></div>
 
       <!-- Bottom-Left: Minimal key legend -->
       <div id="hud-key-hint" class="hud-key-hint">
         <span><kbd>A</kbd><kbd>D</kbd> Move</span>
-        <span><kbd>W</kbd>/<kbd>Space</kbd> Jump</span>
+        <span><kbd>Space</kbd> Jump</span>
         <span><kbd>Shift</kbd> Sail</span>
         <span><kbd>S</kbd> Anchor</span>
-        <span><kbd>E</kbd> Cryo-Pulse</span>
+        <span><kbd>E</kbd> Pulse</span>
+        <span><kbd>Q</kbd><kbd>C</kbd> / Drag Rotate</span>
       </div>
     </header>
 
@@ -246,6 +253,11 @@
                 <div class="inst-keys"><kbd>E</kbd> / <kbd>X</kbd> / <kbd>F</kbd></div>
                 <div class="inst-name">Cryo-Pulse</div>
                 <p>Emits a frostburst that boosts upward, freezes mist bridges, flips valves, and supercharges pylons.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>Q</kbd><kbd>C</kbd> / <kbd>Mouse Drag</kbd></div>
+                <div class="inst-name">Rotate Rotors &amp; Valves</div>
+                <p>Spin cup rotors or steer manifold valves with drag, mouse wheel, or <kbd>Q</kbd>/<kbd>C</kbd> (<kbd>[</kbd>/<kbd>]</kbd>). Align cups with the amber arc for 2x calibration speed!</p>
               </div>
               <div class="inst-card">
                 <div class="inst-keys"><kbd>Esc</kbd> &middot; <kbd>R</kbd> &middot; <kbd>M</kbd></div>

@@ -51,8 +51,8 @@
         { x: 1380, y: 658, w: 68, h: 22, dir: "up" }
       ],
       windZones: [
-        // Gentle welcome updraft to upper terrace
-        { x: 1060, y: 220, w: 150, h: 455, vx: 60, vy: -560, mode: "steady", label: "UPDRAFT" },
+        // Gentle welcome updraft to upper terrace (optional valve v0 boosts & tilts!)
+        { x: 1060, y: 220, w: 150, h: 455, vx: 60, vy: -560, altVx: 90, altVy: -700, switchId: "v0", switchBehavior: "invert", mode: "steady", label: "UPDRAFT" },
         // Tailwind jet bridging terrace to mid ridge
         { x: 1380, y: 250, w: 250, h: 160, vx: 310, vy: -120, mode: "steady", label: "TAILWIND" },
         // Gentle lift up to bonus core
@@ -60,10 +60,12 @@
         // Smooth breeze carrying player to Relay 2 & Gate
         { x: 1790, y: 310, w: 200, h: 240, vx: 260, vy: -140, mode: "steady" }
       ],
-      switches: [],
+      switches: [
+        { id: "v0", x: 830, y: 560, label: "VALVE A" }
+      ],
       relays: [
-        { id: "r1", x: 930, y: 560, label: "A-01" },
-        { id: "r2", x: 2040, y: 510, label: "A-02" }
+        { id: "r1", x: 930, y: 560, label: "A-01", targetAngle: 45 },
+        { id: "r2", x: 2040, y: 510, label: "A-02", targetAngle: 315 }
       ],
       cores: [
         { id: "c1", x: 600, y: 545 },
@@ -133,14 +135,16 @@
         { x: 1480, y: 240, w: 175, h: 360, vx: 110, vy: -580, mode: "steady" },
         // Optional core lift above Relay 2
         { x: 1740, y: 150, w: 120, h: 280, vx: 40, vy: -560, mode: "steady" },
-        // Pulsing gale launch up to final plateau
-        { x: 2150, y: 220, w: 320, h: 400, vx: 290, vy: -520, mode: "pulse", period: 4.0, duty: 0.62, label: "GUST" }
+        // Pulsing gale launch up to final plateau (valve v2 lets you steer/boost!)
+        { x: 2150, y: 220, w: 320, h: 400, vx: 290, vy: -520, altVx: 330, altVy: -650, switchId: "v2", switchBehavior: "invert", mode: "pulse", period: 4.0, duty: 0.62, label: "GUST" }
       ],
-      switches: [],
+      switches: [
+        { id: "v2", x: 2140, y: 610, label: "VALVE B" }
+      ],
       relays: [
-        { id: "r1", x: 1030, y: 575, label: "B-01" },
-        { id: "r2", x: 1945, y: 430, label: "B-02" },
-        { id: "r3", x: 2600, y: 430, label: "B-03" }
+        { id: "r1", x: 1030, y: 575, label: "B-01", targetAngle: 30 },
+        { id: "r2", x: 1945, y: 430, label: "B-02", targetAngle: 150 },
+        { id: "r3", x: 2600, y: 430, label: "B-03", targetAngle: 270 }
       ],
       cores: [
         { id: "c1", x: 598, y: 510 },
@@ -486,16 +490,39 @@
       ),
       hazards: (level.hazards || []).map((h) => Object.assign({}, h)),
       windZones: (level.windZones || []).map((z) => Object.assign({}, z)),
-      switches: (level.switches || []).map((s) => Object.assign({}, s, { cooldown: 0 })),
-      switchStates,
-      relays: (level.relays || []).map((r) =>
-        Object.assign({}, r, {
-          progress: 0,
-          completed: false,
-          rotorAngle: Math.random() * Math.PI * 2,
-          tetherActive: false
+      switches: (level.switches || []).map((s) =>
+        Object.assign({}, s, {
+          cooldown: 0,
+          angleDeg: 0,
+          targetAngleDeg: 0,
+          hovered: false,
+          dragging: false,
+          feedbackTimer: 0,
+          feedbackText: "",
+          lastTickStep: 0
         })
       ),
+      switchStates,
+      valveAngles: {},
+      relays: (level.relays || []).map((r, i) => {
+        const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;
+        const startDeg = (target + 135) % 360;
+        return Object.assign({}, r, {
+          progress: 0,
+          completed: false,
+          rotorAngle: (startDeg * Math.PI) / 180,
+          angleDeg: startDeg,
+          targetAngle: target,
+          aligned: false,
+          manualSpinVel: 0,
+          hovered: false,
+          dragging: false,
+          feedbackTimer: 0,
+          feedbackText: "",
+          lastTickStep: Math.floor(startDeg / 30),
+          tetherActive: false
+        });
+      }),
       cores: (level.cores || []).map((c) =>
         Object.assign({}, c, {
           collected: false,

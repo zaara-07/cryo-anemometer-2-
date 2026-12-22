@@ -203,6 +203,22 @@
       this._playTone(680, 0.16, "triangle", 0.09, 680, 0.04);
     }
 
+    playRotorTick(norm = 0.5) {
+      const f = 360 + Math.max(0, Math.min(1, norm)) * 420;
+      this._playTone(f, 0.055, "triangle", 0.055, f * 1.12);
+    }
+
+    playValveTurn(norm = 0.5) {
+      const f = 190 + Math.max(0, Math.min(1, norm)) * 220;
+      this._playTone(f, 0.07, "sine", 0.07, f * 0.92);
+      this._playTone(f * 2, 0.05, "triangle", 0.035);
+    }
+
+    playAlignedChime() {
+      this._playTone(659.25, 0.12, "sine", 0.09);
+      this._playTone(987.77, 0.18, "triangle", 0.08, null, 0.04);
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

@@ -577,7 +577,7 @@
     _drawWindZones(ctx, levelState, theme, time) {
       for (let i = 0; i < levelState.windZones.length; i++) {
         const z = levelState.windZones[i];
-        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates);
+        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
 
         if (z.shape === "vortex") {
           ctx.save();
@@ -695,7 +695,7 @@
         const st = streaks[i];
         const z = levelState.windZones[st.zoneIndex];
         if (!z) continue;
-        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates);
+        const zs = Cryo.Physics.getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
         if (!zs.active || zs.strength < 0.08) continue;
 
         if (z.shape === "vortex") {
@@ -1119,39 +1119,131 @@
       for (let i = 0; i < levelState.switches.length; i++) {
         const sw = levelState.switches[i];
         const active = !!levelState.switchStates[sw.id];
+        const hubX = sw.x;
+        const hubY = sw.y - 52;
+        const deg = sw.angleDeg || 0;
+        const rad = (deg * Math.PI) / 180;
+        const engaged = sw.hovered || sw.dragging || sw.feedbackTimer > 0;
 
+        // Subtle dashed link line connecting valve to controlled airflow duct
+        for (let z = 0; z < levelState.windZones.length; z++) {
+          const zone = levelState.windZones[z];
+          if (zone.switchId === sw.id && zone.shape !== "vortex") {
+            ctx.save();
+            ctx.strokeStyle = active
+              ? "rgba(94, 234, 212, 0.34)"
+              : "rgba(251, 191, 36, 0.2)";
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([6, 8]);
+            ctx.lineDashOffset = -time * 26;
+            ctx.beginPath();
+            ctx.moveTo(hubX, hubY);
+            ctx.lineTo(zone.x + zone.w * 0.5, zone.y + zone.h * 0.65);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
+        }
+
+        // Base plinth & manifold riser pipe
         ctx.fillStyle = theme.metalDark;
-        ctx.fillRect(sw.x - 10, sw.y - 8, 20, 8);
+        ctx.fillRect(sw.x - 12, sw.y - 9, 24, 9);
         ctx.strokeStyle = active ? "#5eead4" : theme.warnLed;
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.moveTo(sw.x, sw.y - 8);
-        ctx.lineTo(sw.x, sw.y - 46);
+        ctx.moveTo(sw.x, sw.y - 9);
+        ctx.lineTo(hubX, hubY);
         ctx.stroke();
 
-        // Glowing valve housing halo
-        ctx.fillStyle = active ? "rgba(45, 212, 191, 0.28)" : "rgba(251, 191, 36, 0.22)";
+        // Semi-circular valve angle dial arc (-90..+90 deg)
+        ctx.strokeStyle = "rgba(148, 224, 245, 0.26)";
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(sw.x, sw.y - 52, 22 + Math.sin(time * 4) * 2.5, 0, Math.PI * 2);
+        ctx.arc(hubX, hubY, 27, -Math.PI, 0);
+        ctx.stroke();
+
+        // Active fill arc from 0 (UP) to current handle angle
+        ctx.strokeStyle = active ? "#5eead4" : theme.warnLed;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, 27, -Math.PI * 0.5, -Math.PI * 0.5 + rad, rad < 0);
+        ctx.stroke();
+
+        // Glowing interaction reticle ring
+        if (engaged) {
+          ctx.strokeStyle = sw.dragging ? "#5eead4" : "#67e8f9";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.lineDashOffset = -time * 28;
+          ctx.beginPath();
+          ctx.arc(hubX, hubY, 35, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Industrial valve handwheel
+        ctx.fillStyle = "rgba(6, 20, 34, 0.88)";
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, 20, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.save();
-        ctx.translate(sw.x, sw.y - 52);
-        ctx.rotate(active ? -Math.PI * 0.5 : Math.PI * 0.5);
-        ctx.fillStyle = active ? "#5eead4" : "#fde68a";
+        ctx.translate(hubX, hubY);
+        ctx.rotate(-Math.PI * 0.5 + rad);
+
+        // Rotating spoked wheel
+        ctx.strokeStyle = active ? "#5eead4" : theme.warnLed;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(14, 0);
-        ctx.lineTo(-8, -8);
-        ctx.lineTo(-4, 0);
-        ctx.lineTo(-8, 8);
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-17, 0);
+        ctx.lineTo(17, 0);
+        ctx.moveTo(0, -17);
+        ctx.lineTo(0, 17);
+        ctx.stroke();
+
+        // Directional pointer tip
+        ctx.fillStyle = active ? "#ccfbf1" : "#fef3c7";
+        ctx.beginPath();
+        ctx.moveTo(21, 0);
+        ctx.lineTo(11, -5.5);
+        ctx.lineTo(11, 5.5);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
 
+        // Center cap
+        ctx.fillStyle = active ? "#5eead4" : "#e5b869";
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Label + live angle feedback pill
+        const showPill = engaged;
+        const badgeText = showPill
+          ? (sw.feedbackTimer > 0 && sw.feedbackText
+              ? sw.feedbackText
+              : `${deg > 1 ? "+" : ""}${Math.round(deg)}° · DRAG / Q·C`)
+          : (active ? "BOOST ON" : sw.label);
+
         ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
         ctx.textAlign = "center";
-        ctx.fillStyle = active ? "#99f6e4" : "#fde68a";
-        ctx.fillText(active ? "VALVE OPEN" : "VALVE", sw.x, sw.y - 78);
+        if (showPill) {
+          const bw = ctx.measureText(badgeText).width + 14;
+          ctx.fillStyle = "rgba(5, 18, 32, 0.9)";
+          ctx.strokeStyle = active ? "#5eead4" : "#fbbf24";
+          ctx.lineWidth = 1.2;
+          this._roundRect(ctx, hubX - bw * 0.5, hubY - 56, bw, 19, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = active ? "#99f6e4" : "#fde68a";
+          ctx.fillText(badgeText, hubX, hubY - 43);
+        } else {
+          ctx.fillStyle = active ? "#99f6e4" : "#fde68a";
+          ctx.fillText(badgeText, hubX, hubY - 36);
+        }
       }
       ctx.restore();
     }
@@ -1234,8 +1326,34 @@
         ctx.arc(hubX, hubY, 26, 0, Math.PI * 2);
         ctx.stroke();
 
+        // Target alignment sweet-spot arc for uncalibrated cup rotors
+        if (!r.completed) {
+          const targetRad = ((r.targetAngle || 0) * Math.PI) / 180 - Math.PI * 0.5;
+          const span = (24 * Math.PI) / 180;
+          ctx.strokeStyle = r.aligned
+            ? "rgba(94, 234, 212, 0.95)"
+            : "rgba(251, 191, 36, 0.72)";
+          ctx.lineWidth = r.aligned ? 6 : 4;
+          ctx.beginPath();
+          ctx.arc(hubX, hubY, 33, targetRad - span, targetRad + span);
+          ctx.stroke();
+        }
+
+        // Interactive hover / dragging reticle ring
+        const engaged = r.hovered || r.dragging || r.feedbackTimer > 0;
+        if (engaged) {
+          ctx.strokeStyle = r.dragging || r.aligned ? "#5eead4" : "#67e8f9";
+          ctx.lineWidth = r.dragging ? 2.4 : 1.7;
+          ctx.setLineDash([6, 6]);
+          ctx.lineDashOffset = -time * 32;
+          ctx.beginPath();
+          ctx.arc(hubX, hubY, 42, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
         if (r.progress > 0) {
-          ctx.strokeStyle = r.completed ? "#5eead4" : "#38e8ff";
+          ctx.strokeStyle = r.completed ? "#5eead4" : (r.aligned ? "#2dd4bf" : "#38e8ff");
           ctx.lineWidth = 4.5;
           ctx.beginPath();
           ctx.arc(
@@ -1248,22 +1366,34 @@
           ctx.stroke();
         }
 
-        // Spinning 3-cup anemometer rotor
+        // Spinning 3-cup anemometer rotor (cup 0 carries pointer blade!)
         ctx.save();
         ctx.translate(hubX, hubY);
         ctx.rotate(r.rotorAngle);
         for (let k = 0; k < 3; k++) {
-          ctx.rotate((Math.PI * 2) / 3);
-          ctx.strokeStyle = r.completed ? "#99f6e4" : "#e5b869";
-          ctx.lineWidth = 2.4;
+          ctx.save();
+          ctx.rotate((k * Math.PI * 2) / 3);
+          ctx.strokeStyle = r.completed ? "#99f6e4" : (k === 0 && r.aligned ? "#5eead4" : "#e5b869");
+          ctx.lineWidth = k === 0 ? 3 : 2.2;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(0, -18);
+          ctx.lineTo(0, -19);
           ctx.stroke();
-          ctx.fillStyle = r.completed ? "#5eead4" : "#67e8f9";
+          ctx.fillStyle = r.completed ? "#5eead4" : (k === 0 ? "#fde68a" : "#67e8f9");
           ctx.beginPath();
-          ctx.arc(0, -19, 4.6, 0, Math.PI * 2);
+          ctx.arc(0, -20, k === 0 ? 5.6 : 4.4, 0, Math.PI * 2);
           ctx.fill();
+          if (k === 0) {
+            // Crisp angle pointer needle projecting slightly outward
+            ctx.fillStyle = r.aligned ? "#5eead4" : "#fef3c7";
+            ctx.beginPath();
+            ctx.moveTo(0, -34);
+            ctx.lineTo(-4, -26);
+            ctx.lineTo(4, -26);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
         }
         ctx.restore();
 
@@ -1282,8 +1412,23 @@
 
         ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
         ctx.textAlign = "center";
-        ctx.fillStyle = r.completed ? "#99f6e4" : "#e0f7ff";
-        ctx.fillText(r.completed ? "LOCKED" : r.label, hubX, hubY - 34);
+        if (engaged) {
+          const pillText = r.feedbackTimer > 0 && r.feedbackText
+            ? r.feedbackText
+            : `${Math.round(r.angleDeg || 0)}° · DRAG / Q·C`;
+          const bw = ctx.measureText(pillText).width + 14;
+          ctx.fillStyle = "rgba(5, 18, 32, 0.9)";
+          ctx.strokeStyle = r.aligned || r.completed ? "#5eead4" : "#67e8f9";
+          ctx.lineWidth = 1.2;
+          this._roundRect(ctx, hubX - bw * 0.5, hubY - 62, bw, 19, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = r.aligned || r.completed ? "#99f6e4" : "#e0f7ff";
+          ctx.fillText(pillText, hubX, hubY - 49);
+        } else {
+          ctx.fillStyle = r.completed ? "#99f6e4" : "#e0f7ff";
+          ctx.fillText(r.completed ? "LOCKED" : r.label, hubX, hubY - 40);
+        }
 
         ctx.restore();
       }

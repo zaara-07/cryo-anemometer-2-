@@ -394,6 +394,58 @@ body {
   transform: scale(0.95);
 }
 
+/* Live Rotor / Valve Interaction Telemetry Pill */
+.hud-interaction {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-self: center;
+  align-self: end;
+  margin-bottom: 56px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(5, 18, 32, 0.88);
+  border: 1px solid rgba(103, 232, 249, 0.52);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), 0 0 14px rgba(56, 216, 255, 0.16);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ice-bright);
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.hud-interaction.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.inter-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ice-cyan);
+  box-shadow: 0 0 8px var(--ice-cyan);
+}
+
+.inter-label {
+  color: var(--text-muted);
+}
+
+.inter-angle {
+  color: #fffbeb;
+  font-variant-numeric: tabular-nums;
+}
+
+.inter-status {
+  color: var(--aurora-green);
+}
+
 /* Bottom toast */
 .hud-toast {
   grid-column: 1 / -1;

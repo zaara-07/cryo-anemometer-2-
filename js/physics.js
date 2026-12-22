@@ -27,7 +27,7 @@
   /**
    * Computes current multiplier and active direction vector for a wind zone.
    */
-  function getWindZoneState(zone, time, switchStates) {
+  function getWindZoneState(zone, time, switchStates, valveAngles) {
     let dirX = zone.vx || 0;
     let dirY = zone.vy || 0;
     let strength = 1;
@@ -47,6 +47,18 @@
       } else if (zone.switchBehavior === "disable") {
         active = !toggled;
         if (!active) strength = 0;
+      }
+
+      // Apply fine angular steering from rotatable manifold valve (-90..+90 deg)
+      if (active && valveAngles && valveAngles[zone.switchId] !== undefined) {
+        const vDeg = valveAngles[zone.switchId];
+        const steerRad = (clamp(vDeg, -90, 90) * 0.32 * Math.PI) / 180;
+        const cos = Math.cos(steerRad);
+        const sin = Math.sin(steerRad);
+        const rx = dirX * cos - dirY * sin;
+        const ry = dirX * sin + dirY * cos;
+        dirX = rx;
+        dirY = ry;
       }
     }
 
@@ -102,7 +114,7 @@
         const dy = y - z.cy;
         const dist = Math.hypot(dx, dy);
         if (dist < z.r && dist > 6) {
-          const zState = getWindZoneState(z, time, levelState.switchStates);
+          const zState = getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
           if (!zState.active) continue;
           const falloff = 1 - Math.pow(dist / z.r, 1.5);
           const spin = z.spin || 1;
@@ -117,7 +129,7 @@
         }
       } else {
         if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
-          const zState = getWindZoneState(z, time, levelState.switchStates);
+          const zState = getWindZoneState(z, time, levelState.switchStates, levelState.valveAngles);
           if (zState.strength <= 0.01) continue;
           // Soft edge feathering
           const edgeX = Math.min(x - z.x, z.x + z.w - x, 24) / 24;

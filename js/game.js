@@ -56,6 +56,14 @@
       this.hitStopTimer = 0;
       this.shakeMag = 0;
       this.respawnLockTimer = 0;
+      this._dragTarget = null;
+      this.activeInteraction = {
+        label: "",
+        angleText: "",
+        status: "",
+        color: "#67e8f9",
+        timer: 0
+      };
       this.sessionStats = {
         totalTime: 0,
         totalCores: 0,
@@ -75,7 +83,7 @@
 
       global.addEventListener("resize", () => this.renderer.resize());
 
-      Cryo.Controls.attach();
+      Cryo.Controls.attach(this.canvas);
       Cryo.Audio.setVolume(this.save.volume !== undefined ? this.save.volume : 0.85);
       Cryo.Audio.setMuted(this.save.muted);
       Cryo.Particles.setDensity(this.save.particles || "standard");
@@ -163,6 +171,8 @@
       this.hitStopTimer = 0;
       this.shakeMag = 0;
       this.respawnLockTimer = 0;
+      this._dragTarget = null;
+      this.activeInteraction.timer = 0;
 
       Cryo.Particles.resetForLevel(this.levelState, this.player);
       Cryo.Controls.clearAll();
@@ -427,14 +437,348 @@
       }
     }
 
+    _normalizeDeg(deg) {
+      return ((deg % 360) + 360) % 360;
+    }
+
+    _shortestAngleDiffRad(a, b) {
+      let diff = b - a;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return diff;
+    }
+
+    _shortestAngleDiffDeg(a, b) {
+      let diff = ((b - a + 540) % 360) - 180;
+      return diff;
+    }
+
+    _recordInteraction(label, angleText, status, color) {
+      this.activeInteraction.label = label;
+      this.activeInteraction.angleText = angleText;
+      this.activeInteraction.status = status;
+      this.activeInteraction.color = color || "#67e8f9";
+      this.activeInteraction.timer = 1.65;
+    }
+
+    _applyRotorRotation(r, deltaRad, sourceLabel) {
+      const prevAligned = r.aligned;
+      r.rotorAngle += deltaRad;
+      r.angleDeg = this._normalizeDeg((r.rotorAngle * 180) / Math.PI);
+      r.manualSpinVel = Math.max(-14, Math.min(14, deltaRad * 26));
+      r.feedbackTimer = 1.1;
+
+      // Alignment sweet-spot check (±24° from targetAngle)
+      const diff = Math.abs(this._shortestAngleDiffDeg(r.angleDeg, r.targetAngle));
+      r.aligned = diff <= 24;
+
+      // Spawn immediate visual spark at rotating cup tip
+      const hubX = r.x;
+      const hubY = r.y - 74;
+      const tipX = hubX + Math.cos(r.rotorAngle - Math.PI * 0.5) * 19;
+      const tipY = hubY + Math.sin(r.rotorAngle - Math.PI * 0.5) * 19;
+      Cryo.Particles.spawnBurst(tipX, tipY, 2, {
+        color: r.aligned ? "#5eead4" : "#67e8f9",
+        minSpeed: 28,
+        maxSpeed: 88,
+        size: 2.4,
+        life: 0.25,
+        gravity: 40
+      });
+
+      // Detent chime every ~20° rotated
+      const tickStep = Math.floor(r.angleDeg / 20);
+      if (tickStep !== r.lastTickStep) {
+        r.lastTickStep = tickStep;
+        Cryo.Audio.playRotorTick(r.angleDeg / 360);
+      }
+
+      if (r.aligned && !prevAligned && !r.completed) {
+        Cryo.Audio.playAlignedChime();
+        Cryo.Particles.spawnRing(hubX, hubY, 48, "#5eead4", 0.34, 3);
+      }
+
+      if (!r.completed) {
+        // Spinning manually builds calibration progress immediately!
+        const spinBoost = Math.abs(deltaRad) * (r.aligned ? 0.22 : 0.11);
+        r.progress = Math.min(1, r.progress + spinBoost);
+        r.feedbackText = r.aligned
+          ? `${Math.round(r.angleDeg)}° ALIGNED`
+          : `${Math.round(r.angleDeg)}°`;
+        this._recordInteraction(
+          `ROTOR ${r.label}`,
+          `${Math.round(r.angleDeg)}°`,
+          r.aligned ? "ALIGNED" : sourceLabel || "ROTATING",
+          r.aligned ? "#5eead4" : "#67e8f9"
+        );
+        if (r.progress >= 1) {
+          this._completeRelay(r);
+        }
+      } else {
+        r.feedbackText = `${Math.round(r.angleDeg)}°`;
+        this._recordInteraction(
+          `ROTOR ${r.label}`,
+          `${Math.round(r.angleDeg)}°`,
+          "LOCKED",
+          "#5eead4"
+        );
+      }
+    }
+
+    _applyValveRotation(sw, deltaDeg, sourceLabel) {
+      const next = Cryo.Physics.clamp(sw.targetAngleDeg + deltaDeg, -90, 90);
+      const changed = Math.abs(next - sw.targetAngleDeg) > 0.05;
+      sw.targetAngleDeg = next;
+      sw.feedbackTimer = 1.25;
+
+      // Update live valve airflow steering & open/boost threshold
+      this.levelState.valveAngles[sw.id] = next;
+      const shouldBoost = Math.abs(next) >= 22;
+      if (this.levelState.switchStates[sw.id] !== shouldBoost) {
+        this.levelState.switchStates[sw.id] = shouldBoost;
+        Cryo.Particles.spawnRing(
+          sw.x,
+          sw.y - 52,
+          56,
+          shouldBoost ? "#5eead4" : "#fbbf24",
+          0.32,
+          2.6
+        );
+      }
+
+      if (changed) {
+        const tickStep = Math.round(next / 15);
+        if (tickStep !== sw.lastTickStep) {
+          sw.lastTickStep = tickStep;
+          Cryo.Audio.playValveTurn((next + 90) / 180);
+          Cryo.Particles.spawnBurst(sw.x, sw.y - 52, 3, {
+            color: shouldBoost ? "#99f6e4" : "#fde68a",
+            minSpeed: 30,
+            maxSpeed: 80,
+            size: 2.3,
+            life: 0.28,
+            gravity: 30
+          });
+        }
+      }
+
+      const sign = next > 1 ? "+" : "";
+      const stateLabel = shouldBoost ? "BOOST" : "NOMINAL";
+      sw.feedbackText = `${sign}${Math.round(next)}° ${stateLabel}`;
+      this._recordInteraction(
+        sw.label,
+        `${sign}${Math.round(next)}°`,
+        sourceLabel || stateLabel,
+        shouldBoost ? "#5eead4" : "#fbbf24"
+      );
+    }
+
+    _handleRotorValveInteraction(dt) {
+      const ev = Cryo.Controls.consumeMouseEvents();
+      const wx = ev.x + this.camera.x;
+      const wy = ev.y + this.camera.y;
+      const px = this.player.x + this.player.w * 0.5;
+      const py = this.player.y + this.player.h * 0.5;
+
+      let hoveredRelayIdx = -1;
+      let hoveredValveIdx = -1;
+      let nearestRelayIdx = -1;
+      let nearestRelayDist = 175;
+      let nearestValveIdx = -1;
+      let nearestValveDist = 145;
+
+      // Clear per-frame hover flags and decay timers
+      for (let i = 0; i < this.levelState.relays.length; i++) {
+        const r = this.levelState.relays[i];
+        r.hovered = false;
+        r.feedbackTimer = Math.max(0, r.feedbackTimer - dt);
+        r.manualSpinVel *= Math.pow(0.08, dt);
+
+        const hubX = r.x;
+        const hubY = r.y - 74;
+        if (ev.inside && Math.hypot(wx - hubX, wy - hubY) <= 56) {
+          hoveredRelayIdx = i;
+          r.hovered = true;
+        }
+        const pd = Math.hypot(px - hubX, py - hubY);
+        if (pd < nearestRelayDist) {
+          nearestRelayDist = pd;
+          nearestRelayIdx = i;
+        }
+      }
+
+      for (let i = 0; i < this.levelState.switches.length; i++) {
+        const sw = this.levelState.switches[i];
+        sw.hovered = false;
+        sw.feedbackTimer = Math.max(0, sw.feedbackTimer - dt);
+        // Smooth spring toward target valve angle
+        sw.angleDeg += (sw.targetAngleDeg - sw.angleDeg) * Math.min(1, dt * 14);
+        this.levelState.valveAngles[sw.id] = sw.angleDeg;
+
+        const vx = sw.x;
+        const vy = sw.y - 52;
+        if (ev.inside && Math.hypot(wx - vx, wy - vy) <= 46) {
+          hoveredValveIdx = i;
+          sw.hovered = true;
+        }
+        const pd = Math.hypot(px - vx, py - vy);
+        if (pd < nearestValveDist) {
+          nearestValveDist = pd;
+          nearestValveIdx = i;
+        }
+      }
+
+      // Start mouse drag / click on rotor or valve
+      if (ev.justPressed) {
+        if (hoveredRelayIdx >= 0) {
+          const r = this.levelState.relays[hoveredRelayIdx];
+          r.dragging = true;
+          this._dragTarget = {
+            type: "relay",
+            index: hoveredRelayIdx,
+            lastAngle: Math.atan2(wy - (r.y - 74), wx - r.x),
+            totalMove: 0
+          };
+        } else if (hoveredValveIdx >= 0) {
+          const sw = this.levelState.switches[hoveredValveIdx];
+          sw.dragging = true;
+          this._dragTarget = {
+            type: "valve",
+            index: hoveredValveIdx,
+            lastAngle: Math.atan2(wy - (sw.y - 52), wx - sw.x),
+            totalMove: 0
+          };
+        }
+      }
+
+      // Continue active mouse drag
+      if (this._dragTarget && ev.down) {
+        if (this._dragTarget.type === "relay") {
+          const r = this.levelState.relays[this._dragTarget.index];
+          const ang = Math.atan2(wy - (r.y - 74), wx - r.x);
+          const dAng = this._shortestAngleDiffRad(this._dragTarget.lastAngle, ang);
+          this._dragTarget.lastAngle = ang;
+          this._dragTarget.totalMove += Math.abs(dAng);
+          if (Math.abs(dAng) > 0.002) {
+            this._applyRotorRotation(r, dAng, "DRAG");
+          } else {
+            r.feedbackTimer = Math.max(r.feedbackTimer, 0.35);
+          }
+        } else if (this._dragTarget.type === "valve") {
+          const sw = this.levelState.switches[this._dragTarget.index];
+          const ang = Math.atan2(wy - (sw.y - 52), wx - sw.x);
+          const dAng = this._shortestAngleDiffRad(this._dragTarget.lastAngle, ang);
+          this._dragTarget.lastAngle = ang;
+          this._dragTarget.totalMove += Math.abs(dAng);
+          if (Math.abs(dAng) > 0.002) {
+            this._applyValveRotation(sw, (dAng * 180) / Math.PI, "DRAG");
+          }
+        }
+      }
+
+      // Finish mouse drag / handle crisp tap click
+      if (this._dragTarget && (ev.justReleased || !ev.down)) {
+        const dtTarget = this._dragTarget;
+        if (dtTarget.type === "relay") {
+          const r = this.levelState.relays[dtTarget.index];
+          r.dragging = false;
+          if (dtTarget.totalMove < 0.08) {
+            // Quick tap spins rotor +30° with immediate burst
+            this._applyRotorRotation(r, (30 * Math.PI) / 180, "TAP +30°");
+            Cryo.Particles.spawnRing(r.x, r.y - 74, 42, "#67e8f9", 0.28, 2.4);
+          }
+        } else if (dtTarget.type === "valve") {
+          const sw = this.levelState.switches[dtTarget.index];
+          sw.dragging = false;
+          if (dtTarget.totalMove < 0.08) {
+            // Quick click toggles cleanly between 0° (NOMINAL) and +60° (BOOST)
+            this._toggleSwitch(sw);
+          }
+        }
+        this._dragTarget = null;
+      }
+
+      // Mouse wheel detent stepping over hovered rotor or valve
+      if (ev.wheelDelta !== 0) {
+        if (hoveredRelayIdx >= 0) {
+          const r = this.levelState.relays[hoveredRelayIdx];
+          this._applyRotorRotation(r, (ev.wheelDelta * 15 * Math.PI) / 180, "WHEEL");
+        } else if (hoveredValveIdx >= 0) {
+          const sw = this.levelState.switches[hoveredValveIdx];
+          this._applyValveRotation(sw, ev.wheelDelta * 15, "WHEEL");
+        }
+      }
+
+      // Keyboard Q (CCW) / C (CW) rotation on hovered or nearest rotor/valve
+      const rotDir =
+        (Cryo.Controls.isRotateCW() ? 1 : 0) -
+        (Cryo.Controls.isRotateCCW() ? 1 : 0);
+      if (rotDir !== 0 && !this._dragTarget) {
+        if (hoveredRelayIdx >= 0) {
+          this._applyRotorRotation(
+            this.levelState.relays[hoveredRelayIdx],
+            rotDir * 3.0 * dt,
+            "KEY"
+          );
+        } else if (hoveredValveIdx >= 0) {
+          this._applyValveRotation(
+            this.levelState.switches[hoveredValveIdx],
+            rotDir * 135 * dt,
+            "KEY"
+          );
+        } else if (nearestRelayIdx >= 0 && nearestRelayDist <= nearestValveDist + 25) {
+          this._applyRotorRotation(
+            this.levelState.relays[nearestRelayIdx],
+            rotDir * 3.0 * dt,
+            "KEY"
+          );
+        } else if (nearestValveIdx >= 0) {
+          this._applyValveRotation(
+            this.levelState.switches[nearestValveIdx],
+            rotDir * 135 * dt,
+            "KEY"
+          );
+        }
+      }
+
+      // Update cursor feedback
+      if (this._dragTarget) {
+        Cryo.Controls.setCursor("grabbing");
+      } else if (hoveredRelayIdx >= 0 || hoveredValveIdx >= 0) {
+        Cryo.Controls.setCursor("grab");
+      } else {
+        Cryo.Controls.setCursor("default");
+      }
+
+      // Decay active interaction HUD badge
+      this.activeInteraction.timer = Math.max(0, this.activeInteraction.timer - dt);
+    }
+
     _toggleSwitch(sw) {
       if (sw.cooldown > 0) return;
-      sw.cooldown = 0.7;
+      sw.cooldown = 0.45;
       this.levelState.switchStates[sw.id] = !this.levelState.switchStates[sw.id];
       const on = this.levelState.switchStates[sw.id];
+      sw.targetAngleDeg = on ? 60 : 0;
+      sw.feedbackTimer = 1.4;
+      this.levelState.valveAngles[sw.id] = sw.targetAngleDeg;
+      sw.feedbackText = on ? "+60° BOOST" : "0° NOMINAL";
       Cryo.Audio.playSwitch();
-      Cryo.Particles.spawnRing(sw.x, sw.y - 52, 68, on ? "#5eead4" : "#e5b869", 0.36, 3);
-      Cryo.UI.showToast(on ? `${sw.label} ACTIVATED — UPDRAFT BOOSTED` : `${sw.label} RESET`, 2000);
+      Cryo.Particles.spawnRing(sw.x, sw.y - 52, 68, on ? "#5eead4" : "#fbbf24", 0.36, 3);
+      Cryo.Particles.spawnBurst(sw.x, sw.y - 52, 10, {
+        color: on ? "#99f6e4" : "#fde68a",
+        minSpeed: 35,
+        maxSpeed: 120,
+        gravity: 40,
+        life: 0.38
+      });
+      this._recordInteraction(
+        sw.label,
+        on ? "+60°" : "0°",
+        on ? "BOOST ON" : "NOMINAL",
+        on ? "#5eead4" : "#fbbf24"
+      );
+      Cryo.UI.showToast(on ? `${sw.label} OPEN — AIRFLOW BOOSTED` : `${sw.label} RESET`, 1800);
     }
 
     _completeRelay(relay) {
@@ -558,8 +902,13 @@
         const hubX = r.x;
         const hubY = r.y - 74;
         const localW = Cryo.Physics.evaluateWindAt(hubX, hubY, this.levelState, this.worldTime);
-        const targetSpin = r.completed ? 9.5 : 2.1 + (localW.speed / 120) + r.progress * 6.5;
-        r.rotorAngle += targetSpin * dt;
+        // Respect player dragging/rotating the rotor cleanly!
+        if (!r.dragging && Math.abs(r.manualSpinVel) < 0.15) {
+          const ambientSpin = r.completed ? 9.0 : 0.45 + (localW.speed / 280) + r.progress * 3.8;
+          r.rotorAngle += ambientSpin * dt;
+          r.angleDeg = this._normalizeDeg((r.rotorAngle * 180) / Math.PI);
+          r.aligned = Math.abs(this._shortestAngleDiffDeg(r.angleDeg, r.targetAngle)) <= 24;
+        }
 
         if (r.completed) continue;
 
@@ -567,15 +916,16 @@
         if (dist <= R) {
           r.tetherActive = true;
           const windBonus = Cryo.Physics.clamp(this.player.windMs / 18, 0, 1) * Cryo.Config.RELAY.CALIBRATE_WIND_BONUS;
-          r.progress = Math.min(1, r.progress + (Cryo.Config.RELAY.CALIBRATE_BASE_RATE + windBonus) * dt);
+          const alignMult = r.aligned ? 2.1 : 1.0;
+          r.progress = Math.min(1, r.progress + (Cryo.Config.RELAY.CALIBRATE_BASE_RATE + windBonus) * alignMult * dt);
           maxTether = Math.max(maxTether, r.progress);
           if (r.progress >= 1) {
             this._completeRelay(r);
           }
         } else {
           r.tetherActive = false;
-          // Gentle retention so quick fly-bys still feel rewarding
-          r.progress = Math.max(0, r.progress - dt * 0.08);
+          // Retain partial calibration progress so manual mouse spinning sticks!
+          r.progress = Math.max(0, r.progress - (r.feedbackTimer > 0 ? 0 : dt * 0.04));
         }
       }
 
@@ -725,10 +1075,11 @@
         }
       });
 
+      this._handleRotorValveInteraction(dt);
       this._updateEntities(dt);
       Cryo.Particles.update(dt, this.worldTime, this.levelState, this.player);
       this._updateCamera(dt);
-      Cryo.UI.updateHud(this.levelState, this.player, this.elapsedTime);
+      Cryo.UI.updateHud(this.levelState, this.player, this.elapsedTime, this.activeInteraction);
     }
 
     _loop(timestamp) {
