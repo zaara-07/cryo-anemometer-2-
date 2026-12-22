@@ -208,28 +208,34 @@
     }
 
     updateMenuMeta(saveData) {
-      const total = Cryo.Levels.count;
+      const mainLevels = Cryo.Levels.all.filter((l) => !l.isTutorial);
+      const total = mainLevels.length;
       let done = 0;
-      let nextBay = 1;
-      let foundNext = false;
-      Cryo.Levels.all.forEach((lvl, i) => {
+      let nextLabel = "START TUTORIAL";
+      let foundMain = false;
+
+      const tutLvl = Cryo.Levels.all.find((l) => l.isTutorial);
+      const tutDone = tutLvl && saveData.levels[tutLvl.id] && saveData.levels[tutLvl.id].completed;
+
+      mainLevels.forEach((lvl) => {
         if (saveData.levels[lvl.id] && saveData.levels[lvl.id].completed) {
           done++;
-        } else if (!foundNext) {
-          nextBay = i + 1;
-          foundNext = true;
+        } else if (!foundMain && tutDone) {
+          nextLabel = `RESUME BAY 0${lvl.id}`;
+          foundMain = true;
         }
       });
+      if (tutDone && done === total) {
+        nextLabel = "REPLAY BAY 01";
+      } else if (tutDone && !foundMain) {
+        nextLabel = "START BAY 01";
+      }
+
       if (this.els.menuLevelsMeta) {
         this.els.menuLevelsMeta.textContent = `${done} / ${total}`;
       }
       if (this.els.menuPlayMeta) {
-        this.els.menuPlayMeta.textContent =
-          done === total
-            ? "REPLAY BAY 01"
-            : done > 0
-              ? `RESUME BAY 0${nextBay}`
-              : "START BAY 01";
+        this.els.menuPlayMeta.textContent = nextLabel;
       }
     }
 
@@ -503,11 +509,16 @@
       const grid = this.els.levelGrid;
       grid.innerHTML = "";
       let completedCount = 0;
+      const mainTotal = Cryo.Levels.all.filter((l) => !l.isTutorial).length;
 
       Cryo.Levels.all.forEach((lvl, idx) => {
         const theme = Cryo.Config.THEMES[lvl.theme];
         const rec = saveData.levels[lvl.id] || {};
-        if (rec.completed) completedCount++;
+        if (rec.completed && !lvl.isTutorial) completedCount++;
+
+        const statusTag = rec.completed
+          ? (lvl.isTutorial ? "CLEARED" : "CALIBRATED")
+          : (lvl.isTutorial ? "TRAINING" : "READY");
 
         const card = document.createElement("button");
         card.type = "button";
@@ -516,7 +527,7 @@
           <div class="level-card-swatch" style="background: ${theme.swatch}"></div>
           <div class="level-card-top">
             <span class="level-num">${lvl.code}</span>
-            <span class="level-status-tag">${rec.completed ? "CALIBRATED" : "READY"}</span>
+            <span class="level-status-tag">${statusTag}</span>
           </div>
           <div class="level-card-name">${lvl.name}</div>
           <div class="level-card-desc">${lvl.description}</div>
@@ -529,7 +540,7 @@
         grid.appendChild(card);
       });
 
-      this.els.totalProgress.textContent = `${completedCount} / ${Cryo.Levels.count} Sectors Complete`;
+      this.els.totalProgress.textContent = `${completedCount} / ${mainTotal} Sectors Complete`;
     }
 
     showLevelComplete(level, stats, isLastLevel) {

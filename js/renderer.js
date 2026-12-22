@@ -83,6 +83,9 @@
 
       this._drawWindZones(ctx, levelState, theme, time);
       this._drawWindStreaks(ctx, levelState, theme, time);
+      if (levelState.level.isTutorial) {
+        this._drawTutorialSafetyBanner(ctx, levelState);
+      }
       this._drawSigns(ctx, levelState, theme);
       this._drawMoverCables(ctx, levelState, theme, time);
       this._drawPlatforms(ctx, levelState, theme, time);
@@ -743,6 +746,28 @@
     /* ----------------------------------------------------------------------
        HOLOGRAPHIC LAB SIGNAGE
        ---------------------------------------------------------------------- */
+    _drawTutorialSafetyBanner(ctx, levelState) {
+      ctx.save();
+      const bx = levelState.level.width * 0.5;
+      const by = 188;
+      const text = "FROST FRACTURES: INACTIVE   //   EMP HAZARDS: INACTIVE   //   CALIBRATION BAY";
+      ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
+      const bw = ctx.measureText(text).width + 32;
+      const bh = 26;
+
+      ctx.fillStyle = "rgba(5, 22, 34, 0.72)";
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.42)";
+      ctx.lineWidth = 1.2;
+      this._roundRect(ctx, bx - bw * 0.5, by, bw, bh, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#99f6e4";
+      ctx.fillText(text, bx, by + 17);
+      ctx.restore();
+    }
+
     _drawSigns(ctx, levelState, theme) {
       ctx.save();
       ctx.font = "700 11px 'Cascadia Mono', Consolas, monospace";

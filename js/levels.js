@@ -10,6 +10,74 @@
 
   const LEVELS = [
     /* ----------------------------------------------------------------------
+       TUTORIAL — Calibration Room (3 Towers, Safe Floor, No Hazards/EMP)
+       Introduces rotor alignment & wind-speed balancing with zero pressure.
+       ---------------------------------------------------------------------- */
+    {
+      id: 0,
+      code: "TUTORIAL",
+      name: "Calibration Room",
+      description: "Practice rotor alignment and wind-speed balancing across 3 towers. Frost fractures & EMP inactive.",
+      theme: "dawn",
+      isTutorial: true,
+      frostFracturesActive: false,
+      empHazardsActive: false,
+      width: 1500,
+      height: 760,
+      parTime: 45,
+      baseWind: { x: 20, y: 0 },
+      spawn: { x: 110, y: 540 },
+      platforms: [
+        // Continuous safe metallic vault floor (no abyss pits)
+        { x: 0, y: 600, w: 1500, h: 180, kind: "rock" },
+        // Protective framing side walls
+        { x: 0, y: 0, w: 36, h: 760, kind: "rock" },
+        { x: 1464, y: 0, w: 36, h: 760, kind: "rock" },
+        // Optional elevated observation catwalks for joyful hopping
+        { x: 295, y: 380, w: 145, h: 22, kind: "ice", oneWay: true },
+        { x: 675, y: 350, w: 155, h: 22, kind: "ice", oneWay: true },
+        { x: 1055, y: 380, w: 145, h: 22, kind: "ice", oneWay: true }
+      ],
+      // Explicitly inactive in the tutorial room
+      brittles: [],
+      mists: [],
+      movers: [],
+      hazards: [],
+      empHazards: [],
+      windZones: [
+        // Duct 1 — directly controlled by Tower T-01
+        { x: 455, y: 240, w: 120, h: 360, vx: 0, vy: -440, rotorId: "r1", mode: "steady", label: "DUCT T1" },
+        // Duct 2 — controlled by Tower T-02 + Manifold Valve T
+        { x: 830, y: 240, w: 135, h: 360, vx: 40, vy: -460, altVx: 65, altVy: -580, switchId: "v0", switchBehavior: "invert", rotorId: "r2", mode: "steady", label: "DUCT T2" },
+        // Duct 3 — controlled by Tower T-03 (fed upstream by T-02)
+        { x: 1200, y: 260, w: 115, h: 340, vx: 30, vy: -450, rotorId: "r3", sourceRotorId: "r2", mode: "steady", label: "DUCT T3" }
+      ],
+      switches: [
+        { id: "v0", x: 650, y: 600, label: "VALVE T" }
+      ],
+      relays: [
+        { id: "r1", x: 365, y: 600, label: "T-01", targetAngle: 0, startAngle: 90, targetMs: 16.0 },
+        { id: "r2", x: 750, y: 600, label: "T-02", targetAngle: 90, startAngle: 220, targetMs: 17.5 },
+        { id: "r3", x: 1125, y: 600, label: "T-03", targetAngle: 315, startAngle: 175, targetMs: 17.0 }
+      ],
+      cores: [
+        { id: "c1", x: 365, y: 330 },
+        { id: "c2", x: 750, y: 300 },
+        { id: "c3", x: 1125, y: 330 }
+      ],
+      checkpoints: [
+        { x: 230, y: 600 },
+        { x: 985, y: 600 }
+      ],
+      signs: [
+        { x: 220, y: 600, text: "1. DRAG OR Q/C ROTOR → ARC" },
+        { x: 615, y: 600, text: "2. TURN VALVE TO BOOST m/s" },
+        { x: 1000, y: 600, text: "3. MATCH ALL 3 GAUGES → EXIT" }
+      ],
+      gate: { x: 1385, y: 600 }
+    },
+
+    /* ----------------------------------------------------------------------
        LEVEL 1 — Frostline Outpost (Calm Dawn, Gentle Updrafts & Sail)
        ---------------------------------------------------------------------- */
     {
@@ -506,7 +574,7 @@
       valveAngles: {},
       relays: (level.relays || []).map((r, i) => {
         const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;
-        const startDeg = (target + 135) % 360;
+        const startDeg = r.startAngle !== undefined ? r.startAngle : (target + 135) % 360;
         // Derive clear, consistent required target wind speed (m/s)
         let linkedZone = null;
         for (let z = 0; z < (level.windZones || []).length; z++) {

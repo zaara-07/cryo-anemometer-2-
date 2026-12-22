@@ -183,10 +183,17 @@
       if (enterPlay) {
         this.state = Cryo.Config.STATE.PLAYING;
         Cryo.UI.showScreen(this.state);
-        Cryo.UI.showToast(
-          `${this.levelState.level.code} · ${this.levelState.level.name}`,
-          2400
-        );
+        if (this.levelState.level.isTutorial) {
+          Cryo.UI.showToast(
+            "TUTORIAL BAY — FRACTURES & EMP INACTIVE",
+            2800
+          );
+        } else {
+          Cryo.UI.showToast(
+            `${this.levelState.level.code} · ${this.levelState.level.name}`,
+            2400
+          );
+        }
       }
     }
 
@@ -320,6 +327,7 @@
       let totalScore = 0;
 
       Cryo.Levels.all.forEach((lvl) => {
+        if (lvl.isTutorial) return;
         maxCores += lvl.cores.length;
         const rec = this.save.levels[lvl.id];
         if (rec) {
