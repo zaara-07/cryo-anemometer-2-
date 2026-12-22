@@ -1,0 +1,522 @@
+/* ==========================================================================
+   Cryo Anemometer — Five Fully Playable Glacial Expedition Levels
+   Each level includes terrain, wind zones, relays, cryo cores, checkpoints,
+   hazards, switches, brittle/mist/moving platforms, signs, and exit gate.
+   ========================================================================== */
+(function (global) {
+  "use strict";
+
+  const Cryo = (global.Cryo = global.Cryo || {});
+
+  const LEVELS = [
+    /* ----------------------------------------------------------------------
+       LEVEL 1 — Frostline Outpost (Calm Dawn, Gentle Updrafts & Sail)
+       ---------------------------------------------------------------------- */
+    {
+      id: 1,
+      code: "SECTOR 01",
+      name: "Frostline Outpost",
+      description: "Ride gentle dawn updrafts, deploy your Cryo-Sail, and calibrate two relays.",
+      theme: "dawn",
+      width: 2480,
+      height: 860,
+      parTime: 42,
+      baseWind: { x: 45, y: 0 },
+      spawn: { x: 110, y: 580 },
+      platforms: [
+        // Starting camp plateau
+        { x: 0, y: 640, w: 420, h: 240, kind: "rock" },
+        // Small stepping ledge
+        { x: 490, y: 610, w: 220, h: 270, kind: "ice" },
+        // Relay 1 plateau
+        { x: 780, y: 560, w: 300, h: 320, kind: "rock" },
+        // Upper terrace reached via updraft 1
+        { x: 1140, y: 360, w: 280, h: 42, kind: "ice", oneWay: true },
+        // Safety lower floor under updraft (no unfair death in level 1)
+        { x: 1080, y: 680, w: 390, h: 200, kind: "rock" },
+        // Mid ridge across shallow tailwind gap
+        { x: 1550, y: 400, w: 250, h: 480, kind: "rock" },
+        // High optional bonus core perch
+        { x: 1620, y: 215, w: 120, h: 24, kind: "ice", oneWay: true },
+        // Relay 2 bridge ledge
+        { x: 1930, y: 510, w: 220, h: 370, kind: "ice" },
+        // Extraction gate plateau
+        { x: 2150, y: 480, w: 330, h: 400, kind: "rock" }
+      ],
+      brittles: [],
+      mists: [],
+      movers: [],
+      hazards: [
+        // Small visible icicle patch on low floor to introduce spikes cleanly
+        { x: 1380, y: 658, w: 68, h: 22, dir: "up" }
+      ],
+      windZones: [
+        // Gentle welcome updraft to upper terrace
+        { x: 1060, y: 220, w: 150, h: 455, vx: 60, vy: -560, mode: "steady", label: "UPDRAFT" },
+        // Tailwind jet bridging terrace to mid ridge
+        { x: 1380, y: 250, w: 250, h: 160, vx: 310, vy: -120, mode: "steady", label: "TAILWIND" },
+        // Gentle lift up to bonus core
+        { x: 1570, y: 150, w: 190, h: 250, vx: 0, vy: -510, mode: "steady" },
+        // Smooth breeze carrying player to Relay 2 & Gate
+        { x: 1790, y: 310, w: 200, h: 240, vx: 260, vy: -140, mode: "steady" }
+      ],
+      switches: [],
+      relays: [
+        { id: "r1", x: 930, y: 560, label: "A-01" },
+        { id: "r2", x: 2040, y: 510, label: "A-02" }
+      ],
+      cores: [
+        { id: "c1", x: 600, y: 545 },
+        { id: "c2", x: 1135, y: 280 },
+        { id: "c3", x: 1680, y: 165 }
+      ],
+      checkpoints: [
+        { x: 930, y: 560 },
+        { x: 1660, y: 400 }
+      ],
+      signs: [
+        { x: 260, y: 640, text: "A / D  MOVE" },
+        { x: 560, y: 610, text: "SPACE  JUMP" },
+        { x: 1030, y: 560, text: "HOLD SHIFT  SAIL ▲" },
+        { x: 1690, y: 400, text: "E  CRYO-PULSE" }
+      ],
+      gate: { x: 2330, y: 480 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 2 — Gale Ridge (Headwinds, Anchor Spike & Brittle Ice)
+       ---------------------------------------------------------------------- */
+    {
+      id: 2,
+      code: "SECTOR 02",
+      name: "Gale Ridge",
+      description: "Brace against crosswinds with your anchor spike and cross cracking ice shelves.",
+      theme: "glacier",
+      width: 2940,
+      height: 960,
+      parTime: 56,
+      baseWind: { x: -75, y: 0 },
+      spawn: { x: 95, y: 610 },
+      platforms: [
+        { x: 0, y: 670, w: 320, h: 310, kind: "rock" },
+        // Headwind gauntlet ridge
+        { x: 420, y: 640, w: 410, h: 340, kind: "ice" },
+        // Relay 1 stone spire
+        { x: 920, y: 575, w: 220, h: 405, kind: "rock" },
+        // Brittle valley anchor point
+        { x: 1380, y: 540, w: 150, h: 440, kind: "rock" },
+        // Relay 2 elevated shelf
+        { x: 1760, y: 430, w: 240, h: 550, kind: "ice" },
+        // Optional upper gust ledge
+        { x: 1810, y: 210, w: 140, h: 24, kind: "ice", oneWay: true },
+        // Mid cliff before pulsing tailwind launch
+        { x: 2100, y: 610, w: 200, h: 370, kind: "rock" },
+        // Relay 3 & Gate ridge
+        { x: 2490, y: 430, w: 450, h: 550, kind: "rock" }
+      ],
+      brittles: [
+        { x: 1185, y: 565, w: 145, h: 26 },
+        { x: 1575, y: 500, w: 140, h: 26 },
+        { x: 2040, y: 430, w: 105, h: 26 },
+        { x: 2325, y: 520, w: 115, h: 26 }
+      ],
+      mists: [],
+      movers: [],
+      hazards: [
+        { x: 560, y: 618, w: 74, h: 22, dir: "up" },
+        { x: 1840, y: 408, w: 68, h: 22, dir: "up" }
+      ],
+      windZones: [
+        // Strong headwind teaching S/Down anchor
+        { x: 400, y: 420, w: 460, h: 220, vx: -280, vy: 20, mode: "steady", label: "HEADWIND" },
+        // Updraft lifting from brittle gap to Relay 2
+        { x: 1480, y: 240, w: 175, h: 360, vx: 110, vy: -580, mode: "steady" },
+        // Optional core lift above Relay 2
+        { x: 1740, y: 150, w: 120, h: 280, vx: 40, vy: -560, mode: "steady" },
+        // Pulsing gale launch up to final plateau
+        { x: 2150, y: 220, w: 320, h: 400, vx: 290, vy: -520, mode: "pulse", period: 4.0, duty: 0.62, label: "GUST" }
+      ],
+      switches: [],
+      relays: [
+        { id: "r1", x: 1030, y: 575, label: "B-01" },
+        { id: "r2", x: 1945, y: 430, label: "B-02" },
+        { id: "r3", x: 2600, y: 430, label: "B-03" }
+      ],
+      cores: [
+        { id: "c1", x: 598, y: 510 },
+        { id: "c2", x: 1255, y: 470 },
+        { id: "c3", x: 1880, y: 155 }
+      ],
+      checkpoints: [
+        { x: 1030, y: 575 },
+        { x: 1795, y: 430 },
+        { x: 2200, y: 610 }
+      ],
+      signs: [
+        { x: 350, y: 670, text: "HOLD S  ANCHOR" },
+        { x: 1090, y: 575, text: "CRACKING ICE" },
+        { x: 2180, y: 610, text: "RIDE THE GUST" }
+      ],
+      gate: { x: 2785, y: 430 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 3 — Boreal Shaft (Vertical Chimney Ascent & Wind Vane Switch)
+       ---------------------------------------------------------------------- */
+    {
+      id: 3,
+      code: "SECTOR 03",
+      name: "Boreal Shaft",
+      description: "Ascend a towering glacial chimney by redirecting polar updrafts with vane switches.",
+      theme: "twilight",
+      width: 2100,
+      height: 1520,
+      parTime: 66,
+      baseWind: { x: 20, y: -15 },
+      spawn: { x: 180, y: 1310 },
+      platforms: [
+        // Cavern base floor
+        { x: 0, y: 1370, w: 720, h: 180, kind: "rock" },
+        // Outer framing walls (atmospheric chimney look)
+        { x: 0, y: 0, w: 60, h: 1520, kind: "rock" },
+        { x: 2040, y: 0, w: 60, h: 1520, kind: "rock" },
+
+        // First vertical landing (right side)
+        { x: 760, y: 1180, w: 410, h: 36, kind: "ice", oneWay: true },
+        // Solid rock pillar for Relay 1
+        { x: 1260, y: 1120, w: 320, h: 420, kind: "rock" },
+        // Left mid ledge (houses Wind Vane Switch)
+        { x: 420, y: 920, w: 360, h: 38, kind: "ice", oneWay: true },
+        // Right mid gallery
+        { x: 1180, y: 860, w: 360, h: 38, kind: "ice", oneWay: true },
+        // Center bridge
+        { x: 800, y: 740, w: 280, h: 34, kind: "rock", oneWay: true },
+        // Upper right Relay 2 shelf
+        { x: 1540, y: 690, w: 390, h: 48, kind: "rock" },
+        // Optional left cryo alcove
+        { x: 160, y: 600, w: 230, h: 34, kind: "ice", oneWay: true },
+        // Upper left Relay 3 terrace
+        { x: 280, y: 400, w: 380, h: 42, kind: "rock" },
+        // High summit bridge & Gate
+        { x: 1090, y: 310, w: 500, h: 48, kind: "rock" },
+        // Under-shaft safety ledge
+        { x: 1580, y: 1360, w: 460, h: 180, kind: "rock" }
+      ],
+      brittles: [
+        { x: 840, y: 440, w: 145, h: 24 }
+      ],
+      mists: [],
+      movers: [],
+      hazards: [
+        { x: 960, y: 1158, w: 68, h: 22, dir: "up" },
+        { x: 1320, y: 838, w: 72, h: 22, dir: "up" },
+        { x: 1560, y: 668, w: 68, h: 22, dir: "up" },
+        { x: 1200, y: 288, w: 68, h: 22, dir: "up" }
+      ],
+      windZones: [
+        // Chimney 1: Floor to first landing
+        { x: 520, y: 940, w: 220, h: 440, vx: 30, vy: -620, mode: "steady", label: "CHIMNEY" },
+        // Crosswind pulse pushing between Relay 1 and Left mid ledge
+        { x: 730, y: 860, w: 520, h: 210, vx: -280, vy: -120, mode: "pulse", period: 4.6, duty: 0.6 },
+        // Switchable main shaft! Initially drifts down/weak; flipped -> strong updraft!
+        {
+          x: 560, y: 380, w: 210, h: 550,
+          vx: 0, vy: -320,
+          altVx: 0, altVy: -680,
+          switchId: "v1",
+          switchBehavior: "invert",
+          mode: "steady",
+          label: "VANE SHAFT"
+        },
+        // Right updraft from Relay 1 area to Relay 2
+        { x: 1560, y: 640, w: 240, h: 500, vx: 0, vy: -610, mode: "steady" },
+        // Left bonus alcove lift
+        { x: 140, y: 540, w: 220, h: 420, vx: 0, vy: -610, mode: "steady" },
+        // High sweeping tailwind across summit to Gate
+        { x: 630, y: 180, w: 500, h: 210, vx: 320, vy: -160, mode: "steady", label: "AURORA JET" }
+      ],
+      switches: [
+        { id: "v1", x: 520, y: 920, label: "VANE 1" }
+      ],
+      relays: [
+        { id: "r1", x: 1420, y: 1120, label: "C-01" },
+        { id: "r2", x: 1790, y: 690, label: "C-02" },
+        { id: "r3", x: 420, y: 400, label: "C-03" }
+      ],
+      cores: [
+        { id: "c1", x: 1005, y: 1045 },
+        { id: "c2", x: 265, y: 530 },
+        { id: "c3", x: 910, y: 365 }
+      ],
+      checkpoints: [
+        { x: 1420, y: 1120 },
+        { x: 1790, y: 690 },
+        { x: 420, y: 400 }
+      ],
+      signs: [
+        { x: 440, y: 1370, text: "HOLD SPACE IN UPDRAFT" },
+        { x: 620, y: 920, text: "HIT / PULSE VANE →" }
+      ],
+      gate: { x: 1440, y: 310 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 4 — Shear Station (Alternating Gusts, Movers & Mist Freeze)
+       ---------------------------------------------------------------------- */
+    {
+      id: 4,
+      code: "SECTOR 04",
+      name: "Shear Station",
+      description: "Freeze drifting mist with Cryo-Pulse and time alternating storm shear corridors.",
+      theme: "storm",
+      width: 3260,
+      height: 1060,
+      parTime: 74,
+      baseWind: { x: 50, y: 0 },
+      spawn: { x: 100, y: 660 },
+      platforms: [
+        { x: 0, y: 720, w: 300, h: 360, kind: "rock" },
+        // Relay 1 deck
+        { x: 760, y: 640, w: 280, h: 440, kind: "rock" },
+        // Central shear tower
+        { x: 1420, y: 520, w: 280, h: 560, kind: "rock" },
+        // High relay 2 balcony
+        { x: 1510, y: 310, w: 180, h: 28, kind: "ice", oneWay: true },
+        // Storm cable anchor deck
+        { x: 2040, y: 650, w: 260, h: 430, kind: "rock" },
+        // Relay 4 spire & gate platform
+        { x: 2740, y: 490, w: 520, h: 590, kind: "rock" }
+      ],
+      brittles: [
+        { x: 1120, y: 580, w: 115, h: 24 },
+        { x: 2380, y: 580, w: 120, h: 24 }
+      ],
+      mists: [
+        // Freeze with Cryo-Pulse (E)!
+        { x: 380, y: 670, w: 150, h: 26 },
+        { x: 565, y: 650, w: 150, h: 26 },
+        { x: 2560, y: 530, w: 135, h: 26 }
+      ],
+      movers: [
+        { startX: 1255, startY: 560, endX: 1330, endY: 460, w: 92, h: 22, period: 4.2, offset: 0, kind: "ice" },
+        { startX: 1740, startY: 580, endX: 1930, endY: 490, w: 110, h: 22, period: 4.8, offset: 1.1, kind: "ice" }
+      ],
+      hazards: [
+        { x: 865, y: 618, w: 68, h: 22, dir: "up" },
+        { x: 1475, y: 498, w: 68, h: 22, dir: "up" },
+        { x: 2810, y: 468, w: 68, h: 22, dir: "up" }
+      ],
+      windZones: [
+        // Alternating crosswind across mist gap
+        { x: 330, y: 380, w: 410, h: 320, vx: 290, vy: -80, mode: "alternating", period: 5.2, label: "SHEAR" },
+        // Lift to Relay 2 high balcony
+        { x: 1490, y: 210, w: 185, h: 330, vx: 0, vy: -580, mode: "steady" },
+        // Alternating gale across moving shuttle gap
+        { x: 1720, y: 290, w: 340, h: 340, vx: 280, vy: -120, mode: "alternating", period: 5.6, offset: 1.5, label: "SHEAR" },
+        // Updraft helping final mist bridge
+        { x: 2280, y: 260, w: 210, h: 420, vx: 110, vy: -570, mode: "pulse", period: 4.0, duty: 0.65 },
+        // Steady tailwind launch from mist into Gate spire
+        { x: 2520, y: 320, w: 230, h: 230, vx: 250, vy: -150, mode: "steady" }
+      ],
+      switches: [],
+      relays: [
+        { id: "r1", x: 980, y: 640, label: "D-01" },
+        { id: "r2", x: 1600, y: 310, label: "D-02" },
+        { id: "r3", x: 2170, y: 650, label: "D-03" },
+        { id: "r4", x: 2945, y: 490, label: "D-04" }
+      ],
+      cores: [
+        { id: "c1", x: 545, y: 540 },
+        { id: "c2", x: 1600, y: 210 },
+        { id: "c3", x: 2440, y: 410 }
+      ],
+      checkpoints: [
+        { x: 980, y: 640 },
+        { x: 1610, y: 520 },
+        { x: 2170, y: 650 }
+      ],
+      signs: [
+        { x: 220, y: 720, text: "PRESS E TO FREEZE MIST" },
+        { x: 1000, y: 640, text: "WATCH SHEAR PHASE" }
+      ],
+      gate: { x: 3120, y: 490 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 5 — Eye of the Tempest (Aurora Finale with Swirling Vortex)
+       ---------------------------------------------------------------------- */
+    {
+      id: 5,
+      code: "SECTOR 05",
+      name: "Eye of the Tempest",
+      description: "Conquer swirling aurora vortexes and bring the Summit Observatory online.",
+      theme: "aurora",
+      width: 3120,
+      height: 1420,
+      parTime: 88,
+      baseWind: { x: 35, y: -10 },
+      spawn: { x: 120, y: 1120 },
+      platforms: [
+        // Launch camp
+        { x: 0, y: 1180, w: 360, h: 260, kind: "rock" },
+        // Outer storm boundary
+        { x: 0, y: 0, w: 50, h: 1420, kind: "rock" },
+        { x: 3070, y: 0, w: 50, h: 1420, kind: "rock" },
+        // Relay 1 lower terrace
+        { x: 560, y: 1080, w: 280, h: 360, kind: "rock" },
+        // West wing switch ledge
+        { x: 240, y: 760, w: 310, h: 36, kind: "ice", oneWay: true },
+        // Lower East Relay 2 ledge
+        { x: 1620, y: 1040, w: 320, h: 400, kind: "rock" },
+        // Mid eye sanctuary below vortex
+        { x: 1060, y: 920, w: 300, h: 36, kind: "ice", oneWay: true },
+        // Upper West Relay 3 island
+        { x: 640, y: 520, w: 310, h: 40, kind: "rock" },
+        // Upper East Relay 4 island
+        { x: 1680, y: 520, w: 330, h: 40, kind: "rock" },
+        // Summit Observatory Spire
+        { x: 2340, y: 380, w: 730, h: 1060, kind: "rock" },
+        // Lower right safety catch ledge before final ascent
+        { x: 2040, y: 900, w: 250, h: 36, kind: "ice", oneWay: true }
+      ],
+      brittles: [
+        { x: 870, y: 1020, w: 120, h: 24 },
+        { x: 2100, y: 500, w: 120, h: 24 }
+      ],
+      mists: [
+        { x: 400, y: 1120, w: 125, h: 24 },
+        { x: 1420, y: 990, w: 140, h: 24 },
+        { x: 1900, y: 690, w: 130, h: 24 }
+      ],
+      movers: [
+        { startX: 1020, startY: 500, endX: 1500, endY: 500, w: 112, h: 22, period: 5.4, offset: 0, kind: "ice" },
+        { startX: 2150, startY: 760, endX: 2150, endY: 530, w: 108, h: 22, period: 4.5, offset: 0.7, kind: "ice" }
+      ],
+      hazards: [
+        { x: 645, y: 1058, w: 68, h: 22, dir: "up" },
+        { x: 1700, y: 1018, w: 68, h: 22, dir: "up" },
+        { x: 760, y: 498, w: 68, h: 22, dir: "up" },
+        { x: 1810, y: 498, w: 68, h: 22, dir: "up" },
+        { x: 2440, y: 358, w: 72, h: 22, dir: "up" }
+      ],
+      windZones: [
+        // CENTRAL AURORA VORTEX — swirling eye of the storm!
+        { shape: "vortex", cx: 1260, cy: 660, r: 290, power: 470, spin: 1, pull: 90, label: "VORTEX" },
+        // West chimney (boosted by vane switch v5!)
+        {
+          x: 410, y: 460, w: 210, h: 610,
+          vx: 0, vy: -520,
+          altVx: 65, altVy: -700,
+          switchId: "v5",
+          switchBehavior: "invert",
+          mode: "steady",
+          label: "EYE SHAFT"
+        },
+        // Updraft lifting from Relay 2 up to mid vortex & upper East
+        { x: 1750, y: 520, w: 220, h: 520, vx: -70, vy: -610, mode: "pulse", period: 4.6, duty: 0.66 },
+        // High aurora tailwind across shuttle gap
+        { x: 940, y: 320, w: 760, h: 190, vx: 260, vy: -90, mode: "alternating", period: 6.2 },
+        // Final tempest gale launching onto the Summit Observatory
+        { x: 2040, y: 240, w: 330, h: 640, vx: 190, vy: -610, mode: "steady", label: "SUMMIT" }
+      ],
+      switches: [
+        { id: "v5", x: 350, y: 760, label: "APEX VANE" }
+      ],
+      relays: [
+        { id: "r1", x: 750, y: 1080, label: "E-01" },
+        { id: "r2", x: 1840, y: 1040, label: "E-02" },
+        { id: "r3", x: 860, y: 520, label: "E-03" },
+        { id: "r4", x: 1915, y: 520, label: "E-04" }
+      ],
+      cores: [
+        { id: "c1", x: 1260, y: 520 },
+        { id: "c2", x: 310, y: 690 },
+        { id: "c3", x: 2150, y: 390 }
+      ],
+      checkpoints: [
+        { x: 750, y: 1080 },
+        { x: 1840, y: 1040 },
+        { x: 860, y: 520 },
+        { x: 1915, y: 520 }
+      ],
+      signs: [
+        { x: 260, y: 1180, text: "ENTER THE TEMPEST" },
+        { x: 1210, y: 920, text: "SWIRL WITH SAIL" }
+      ],
+      gate: { x: 2790, y: 380 }
+    }
+  ];
+
+  function createRuntimeState(levelIndex) {
+    const idx = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
+    const level = LEVELS[idx];
+
+    const switchStates = {};
+    (level.switches || []).forEach((sw) => {
+      switchStates[sw.id] = false;
+    });
+
+    return {
+      index: idx,
+      level,
+      platforms: (level.platforms || []).map((p) => Object.assign({}, p)),
+      brittles: (level.brittles || []).map((b) =>
+        Object.assign({}, b, {
+          kind: "brittle",
+          isBrittle: true,
+          state: "intact",
+          timer: 0
+        })
+      ),
+      mists: (level.mists || []).map((m) =>
+        Object.assign({}, m, {
+          kind: "mist",
+          isMist: true,
+          freezeTimer: 0
+        })
+      ),
+      movers: (level.movers || []).map((m) =>
+        Object.assign({}, m, {
+          x: m.startX,
+          y: m.startY,
+          dx: 0,
+          dy: 0,
+          isMover: true
+        })
+      ),
+      hazards: (level.hazards || []).map((h) => Object.assign({}, h)),
+      windZones: (level.windZones || []).map((z) => Object.assign({}, z)),
+      switches: (level.switches || []).map((s) => Object.assign({}, s, { cooldown: 0 })),
+      switchStates,
+      relays: (level.relays || []).map((r) =>
+        Object.assign({}, r, {
+          progress: 0,
+          completed: false,
+          rotorAngle: Math.random() * Math.PI * 2,
+          tetherActive: false
+        })
+      ),
+      cores: (level.cores || []).map((c) =>
+        Object.assign({}, c, {
+          collected: false,
+          bobPhase: Math.random() * Math.PI * 2
+        })
+      ),
+      checkpoints: (level.checkpoints || []).map((cp, i) =>
+        Object.assign({}, cp, { id: i, activated: false })
+      ),
+      signs: (level.signs || []).map((s) => Object.assign({}, s)),
+      gate: Object.assign({}, level.gate, { unlocked: false, openAnim: 0 }),
+      activeCheckpoint: { x: level.spawn.x, y: level.spawn.y }
+    };
+  }
+
+  Cryo.Levels = {
+    all: LEVELS,
+    count: LEVELS.length,
+    get(index) {
+      return LEVELS[Math.max(0, Math.min(LEVELS.length - 1, index))];
+    },
+    createRuntimeState
+  };
+})(window);

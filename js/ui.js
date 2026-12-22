@@ -1,0 +1,332 @@
+/* ==========================================================================
+   Cryo Anemometer — UI Controller, Live Anemometer Dial & Overlays
+   ========================================================================== */
+(function (global) {
+  "use strict";
+
+  const Cryo = (global.Cryo = global.Cryo || {});
+
+  function formatTime(sec) {
+    const s = Math.max(0, sec);
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    const whole = Math.floor(rem);
+    const tenths = Math.floor((rem - whole) * 10);
+    return (
+      String(mins).padStart(2, "0") +
+      ":" +
+      String(whole).padStart(2, "0") +
+      "." +
+      String(tenths)
+    );
+  }
+
+  class UIManager {
+    constructor() {
+      this.els = {};
+      this.dialCtx = null;
+      this.toastTimer = null;
+    }
+
+    init(callbacks) {
+      this.callbacks = callbacks;
+
+      const byId = (id) => document.getElementById(id);
+      this.els = {
+        hud: byId("hud"),
+        touch: byId("touch-controls"),
+        screenTitle: byId("screen-title"),
+        screenLevels: byId("screen-levels"),
+        screenPause: byId("screen-pause"),
+        screenComplete: byId("screen-level-complete"),
+        screenVictory: byId("screen-victory"),
+
+        dialCanvas: byId("anemometer-dial"),
+        windSpeed: byId("hud-wind-speed"),
+        rpm: byId("hud-rpm"),
+        pulseFill: byId("hud-pulse-fill"),
+        pulseLabel: byId("hud-pulse-label"),
+
+        levelBadge: byId("hud-level-badge"),
+        levelName: byId("hud-level-name"),
+        relayPips: byId("hud-relay-pips"),
+        corePips: byId("hud-core-pips"),
+        timer: byId("hud-timer"),
+        modeDot: byId("hud-mode-dot"),
+        modeText: byId("hud-mode-text"),
+        toast: byId("hud-toast"),
+
+        volWaves: byId("icon-vol-waves"),
+        volMute1: byId("icon-vol-mute"),
+        volMute2: byId("icon-vol-mute-2"),
+
+        levelGrid: byId("level-grid"),
+        totalProgress: byId("total-progress-label"),
+
+        pauseSector: byId("pause-sector-label"),
+
+        completeSector: byId("complete-sector-label"),
+        completeName: byId("complete-sector-name"),
+        completeTime: byId("complete-time"),
+        completeCores: byId("complete-cores"),
+        completeRpm: byId("complete-rpm"),
+        completeScore: byId("complete-score"),
+        completeNewBest: byId("complete-new-best"),
+        completeNextBtn: byId("btn-complete-next"),
+
+        victoryTime: byId("victory-time"),
+        victoryCores: byId("victory-cores"),
+        victoryRpm: byId("victory-rpm"),
+        victoryScore: byId("victory-score")
+      };
+
+      if (this.els.dialCanvas) {
+        this.dialCtx = this.els.dialCanvas.getContext("2d");
+      }
+
+      // Wire button listeners
+      byId("btn-play").addEventListener("click", () => callbacks.onPlay());
+      byId("btn-open-levels").addEventListener("click", () => callbacks.onOpenLevels());
+      byId("btn-close-levels").addEventListener("click", () => callbacks.onBackToTitle());
+      byId("btn-reset-progress").addEventListener("click", () => callbacks.onResetProgress());
+
+      byId("btn-mute").addEventListener("click", () => callbacks.onToggleMute());
+      byId("btn-restart").addEventListener("click", () => callbacks.onRestartLevel());
+      byId("btn-pause").addEventListener("click", () => callbacks.onTogglePause());
+
+      byId("btn-resume").addEventListener("click", () => callbacks.onResume());
+      byId("btn-pause-restart").addEventListener("click", () => callbacks.onRestartLevel());
+      byId("btn-pause-levels").addEventListener("click", () => callbacks.onOpenLevels());
+      byId("btn-pause-title").addEventListener("click", () => callbacks.onBackToTitle());
+
+      byId("btn-complete-retry").addEventListener("click", () => callbacks.onRestartLevel());
+      byId("btn-complete-next").addEventListener("click", () => callbacks.onNextLevel());
+
+      byId("btn-victory-levels").addEventListener("click", () => callbacks.onOpenLevels());
+      byId("btn-victory-replay").addEventListener("click", () => callbacks.onReplayExpedition());
+    }
+
+    showScreen(state) {
+      const S = Cryo.Config.STATE;
+      this.els.screenTitle.classList.toggle("hidden", state !== S.TITLE);
+      this.els.screenLevels.classList.toggle("hidden", state !== S.LEVEL_SELECT);
+      this.els.screenPause.classList.toggle("hidden", state !== S.PAUSED);
+      this.els.screenComplete.classList.toggle("hidden", state !== S.LEVEL_COMPLETE);
+      this.els.screenVictory.classList.toggle("hidden", state !== S.VICTORY);
+
+      const showHud = state === S.PLAYING || state === S.PAUSED;
+      this.els.hud.classList.toggle("hidden", !showHud);
+
+      const showTouch =
+        state === S.PLAYING && Cryo.Controls.isTouchDevice;
+      this.els.touch.classList.toggle("hidden", !showTouch);
+    }
+
+    setupLevelHud(levelState) {
+      this.els.levelBadge.textContent = levelState.level.code;
+      this.els.levelName.textContent = levelState.level.name;
+      this.els.pauseSector.textContent = `${levelState.level.code} — ${levelState.level.name}`;
+
+      // Rebuild relay pips
+      this.els.relayPips.innerHTML = "";
+      for (let i = 0; i < levelState.relays.length; i++) {
+        const pip = document.createElement("span");
+        pip.className = "pip relay";
+        this.els.relayPips.appendChild(pip);
+      }
+
+      // Rebuild cryo core pips
+      this.els.corePips.innerHTML = "";
+      for (let i = 0; i < levelState.cores.length; i++) {
+        const pip = document.createElement("span");
+        pip.className = "pip core";
+        this.els.corePips.appendChild(pip);
+      }
+    }
+
+    updateHud(levelState, player, elapsedTime) {
+      this.els.windSpeed.textContent = player.windMs.toFixed(1);
+      this.els.rpm.textContent = Math.round(player.rpm).toString();
+      this.els.timer.textContent = formatTime(elapsedTime);
+
+      // Pulse meter
+      const ready = player.pulseCooldown <= 0;
+      const frac = ready
+        ? 1
+        : 1 - player.pulseCooldown / Cryo.Config.PLAYER.PULSE_COOLDOWN;
+      this.els.pulseFill.style.width = `${Math.round(frac * 100)}%`;
+      this.els.pulseFill.classList.toggle("charging", !ready);
+      this.els.pulseLabel.textContent = ready ? "READY" : "CHARGE";
+
+      // Mode pill
+      if (player.sailOpen) {
+        this.els.modeDot.className = "mode-dot sail";
+        this.els.modeText.textContent = "SAIL";
+      } else if (player.anchorActive) {
+        this.els.modeDot.className = "mode-dot anchor";
+        this.els.modeText.textContent = "ANCHOR";
+      } else {
+        this.els.modeDot.className = "mode-dot";
+        this.els.modeText.textContent = player.grounded ? "GROUND" : "AIR";
+      }
+
+      // Pips
+      const rPips = this.els.relayPips.children;
+      for (let i = 0; i < rPips.length && i < levelState.relays.length; i++) {
+        rPips[i].classList.toggle("active", levelState.relays[i].completed);
+      }
+      const cPips = this.els.corePips.children;
+      for (let i = 0; i < cPips.length && i < levelState.cores.length; i++) {
+        cPips[i].classList.toggle("active", levelState.cores[i].collected);
+      }
+
+      // Live rotating Anemometer Dial canvas
+      this._drawDial(player);
+    }
+
+    _drawDial(player) {
+      const ctx = this.dialCtx;
+      if (!ctx) return;
+      const w = 96;
+      const h = 96;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      ctx.clearRect(0, 0, w, h);
+
+      // Outer brass bezel
+      ctx.fillStyle = "rgba(8, 22, 36, 0.9)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#e5b869";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Compass tick marks
+      ctx.strokeStyle = "rgba(148, 224, 245, 0.42)";
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const inner = i % 3 === 0 ? 31 : 35;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+        ctx.lineTo(cx + Math.cos(ang) * 39, cy + Math.sin(ang) * 39);
+        ctx.stroke();
+      }
+
+      // Spinning anemometer cups inside dial
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(player.rotorAngle);
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.strokeStyle = "rgba(229, 184, 105, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -18);
+        ctx.stroke();
+        ctx.fillStyle = "#67e8f9";
+        ctx.beginPath();
+        ctx.arc(0, -19, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Live local wind vector needle
+      const wind = player.localWind || { wx: 0, wy: 0, speed: 0 };
+      if (wind.speed > 18) {
+        const ang = Math.atan2(wind.wy, wind.wx);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        ctx.fillStyle = "#5eead4";
+        ctx.beginPath();
+        ctx.moveTo(31, 0);
+        ctx.lineTo(20, -4.5);
+        ctx.lineTo(20, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Center rivet
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    setMutedIcon(muted) {
+      this.els.volWaves.classList.toggle("hidden", muted);
+      this.els.volMute1.classList.toggle("hidden", !muted);
+      this.els.volMute2.classList.toggle("hidden", !muted);
+    }
+
+    showToast(message, duration = 2200) {
+      if (this.toastTimer) clearTimeout(this.toastTimer);
+      this.els.toast.textContent = message;
+      this.els.toast.classList.add("visible");
+      this.toastTimer = setTimeout(() => {
+        this.els.toast.classList.remove("visible");
+      }, duration);
+    }
+
+    renderLevelSelect(saveData) {
+      const grid = this.els.levelGrid;
+      grid.innerHTML = "";
+      let completedCount = 0;
+
+      Cryo.Levels.all.forEach((lvl, idx) => {
+        const theme = Cryo.Config.THEMES[lvl.theme];
+        const rec = saveData.levels[lvl.id] || {};
+        if (rec.completed) completedCount++;
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "level-card" + (rec.completed ? " completed" : "");
+        card.innerHTML = `
+          <div class="level-card-swatch" style="background: ${theme.swatch}"></div>
+          <div class="level-card-top">
+            <span class="level-num">${lvl.code}</span>
+            <span class="level-status-tag">${rec.completed ? "CALIBRATED" : "READY"}</span>
+          </div>
+          <div class="level-card-name">${lvl.name}</div>
+          <div class="level-card-desc">${lvl.description}</div>
+          <div class="level-card-meta">
+            <span>◆ ${rec.bestCores || 0}/${lvl.cores.length}</span>
+            <span>${rec.bestTime ? formatTime(rec.bestTime) : "--:--.-"}</span>
+          </div>
+        `;
+        card.addEventListener("click", () => this.callbacks.onSelectLevel(idx));
+        grid.appendChild(card);
+      });
+
+      this.els.totalProgress.textContent = `${completedCount} / ${Cryo.Levels.count} Sectors Complete`;
+    }
+
+    showLevelComplete(level, stats, isLastLevel) {
+      this.els.completeSector.textContent = `${level.code} CALIBRATED`;
+      this.els.completeName.textContent = level.name;
+      this.els.completeTime.textContent = formatTime(stats.time);
+      this.els.completeCores.textContent = `${stats.cores} / ${level.cores.length}`;
+      this.els.completeRpm.textContent = Math.round(stats.peakRpm).toString();
+      this.els.completeScore.textContent = stats.score.toLocaleString();
+      this.els.completeNewBest.classList.toggle("hidden", !stats.isNewBest);
+      this.els.completeNextBtn.textContent = isLastLevel ? "VIEW SUMMARY →" : "NEXT SECTOR →";
+    }
+
+    showVictory(summary) {
+      this.els.victoryTime.textContent = formatTime(summary.totalTime);
+      this.els.victoryCores.textContent = `${summary.totalCores} / ${summary.maxCores}`;
+      this.els.victoryRpm.textContent = Math.round(summary.peakRpm).toString();
+      this.els.victoryScore.textContent = summary.totalScore.toLocaleString();
+    }
+  }
+
+  Cryo.UI = new UIManager();
+  Cryo.UI.formatTime = formatTime;
+})(window);

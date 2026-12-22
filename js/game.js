@@ -1,0 +1,672 @@
+/* ==========================================================================
+   Cryo Anemometer — Core Game Loop, State Machine & Progression Logic
+   ========================================================================== */
+(function (global) {
+  "use strict";
+
+  const Cryo = (global.Cryo = global.Cryo || {});
+
+  function createEmptySave() {
+    return {
+      muted: false,
+      levels: {}
+    };
+  }
+
+  function loadSave() {
+    try {
+      const raw = global.localStorage.getItem(Cryo.Config.STORAGE_KEY);
+      if (!raw) return createEmptySave();
+      const parsed = JSON.parse(raw);
+      return Object.assign(createEmptySave(), parsed, {
+        levels: parsed.levels || {}
+      });
+    } catch (_err) {
+      return createEmptySave();
+    }
+  }
+
+  function persistSave(save) {
+    try {
+      global.localStorage.setItem(Cryo.Config.STORAGE_KEY, JSON.stringify(save));
+    } catch (_err) {
+      // Ignore storage quota errors in restricted sandboxes
+    }
+  }
+
+  class GameController {
+    constructor() {
+      this.canvas = null;
+      this.renderer = null;
+      this.state = Cryo.Config.STATE.TITLE;
+      this.save = loadSave();
+
+      this.currentLevelIndex = 0;
+      this.levelState = null;
+      this.player = null;
+      this.camera = { x: 0, y: 0 };
+
+      this.elapsedTime = 0;
+      this.worldTime = 0;
+      this.hitStopTimer = 0;
+      this.shakeMag = 0;
+      this.respawnLockTimer = 0;
+      this.sessionStats = {
+        totalTime: 0,
+        totalCores: 0,
+        peakRpm: 0,
+        totalScore: 0
+      };
+
+      this._rafId = null;
+      this._lastTimestamp = 0;
+      this._accumulator = 0;
+    }
+
+    init() {
+      this.canvas = document.getElementById("game-canvas");
+      this.renderer = new Cryo.Renderer(this.canvas);
+      this.renderer.resize();
+
+      global.addEventListener("resize", () => this.renderer.resize());
+
+      Cryo.Controls.attach();
+      Cryo.Audio.setMuted(this.save.muted);
+
+      Cryo.UI.init({
+        onPlay: () => this.startExpedition(),
+        onOpenLevels: () => this.openLevelSelect(),
+        onSelectLevel: (idx) => this.loadLevel(idx, true),
+        onBackToTitle: () => this.goToTitle(),
+        onResetProgress: () => this.resetProgress(),
+        onToggleMute: () => this.toggleMute(),
+        onRestartLevel: () => this.restartLevel(),
+        onTogglePause: () => this.togglePause(),
+        onResume: () => this.resume(),
+        onNextLevel: () => this.nextLevel(),
+        onReplayExpedition: () => this.startExpedition(0)
+      });
+      Cryo.UI.setMutedIcon(this.save.muted);
+
+      // Prepare live animated title scene using Level 5 aurora or Level 1 dawn
+      this.loadLevel(0, false);
+      this.state = Cryo.Config.STATE.TITLE;
+      Cryo.UI.showScreen(this.state);
+
+      this._lastTimestamp = performance.now();
+      this._loop(this._lastTimestamp);
+    }
+
+    _createPlayer(spawn) {
+      const P = Cryo.Config.PLAYER;
+      return {
+        x: spawn.x,
+        y: spawn.y,
+        w: P.WIDTH,
+        h: P.HEIGHT,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        grounded: false,
+        onIce: false,
+        standingMover: null,
+        coyoteTimer: 0,
+        jumpBufferTimer: 0,
+        sailOpen: false,
+        anchorActive: false,
+        pulseCooldown: 0,
+        pulseFlash: 0,
+        squashX: 1,
+        squashY: 1,
+        walkPhase: 0,
+        rotorAngle: 0,
+        rpm: 0,
+        peakRpm: 0,
+        windMs: 0,
+        localWind: { wx: 45, wy: 0, speed: 45, angle: 0 }
+      };
+    }
+
+    startExpedition(fromIndex) {
+      Cryo.Audio.unlock();
+      let startIdx = fromIndex !== undefined ? fromIndex : 0;
+      if (fromIndex === undefined) {
+        // Resume at first uncompleted sector if player already started
+        const firstOpen = Cryo.Levels.all.findIndex(
+          (l) => !this.save.levels[l.id] || !this.save.levels[l.id].completed
+        );
+        startIdx = firstOpen >= 0 ? firstOpen : 0;
+      }
+      this.loadLevel(startIdx, true);
+    }
+
+    loadLevel(index, enterPlay) {
+      this.currentLevelIndex = Math.max(0, Math.min(Cryo.Levels.count - 1, index));
+      this.levelState = Cryo.Levels.createRuntimeState(this.currentLevelIndex);
+      this.player = this._createPlayer(this.levelState.level.spawn);
+      this.elapsedTime = 0;
+      this.hitStopTimer = 0;
+      this.shakeMag = 0;
+      this.respawnLockTimer = 0;
+
+      Cryo.Particles.resetForLevel(this.levelState, this.player);
+      Cryo.Controls.clearAll();
+      this._snapCamera();
+
+      Cryo.UI.setupLevelHud(this.levelState);
+
+      if (enterPlay) {
+        this.state = Cryo.Config.STATE.PLAYING;
+        Cryo.UI.showScreen(this.state);
+        Cryo.UI.showToast(
+          `${this.levelState.level.code} · ${this.levelState.level.name}`,
+          2400
+        );
+      }
+    }
+
+    restartLevel() {
+      Cryo.Audio.unlock();
+      this.loadLevel(this.currentLevelIndex, true);
+    }
+
+    openLevelSelect() {
+      Cryo.UI.renderLevelSelect(this.save);
+      this.state = Cryo.Config.STATE.LEVEL_SELECT;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    goToTitle() {
+      this.state = Cryo.Config.STATE.TITLE;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    togglePause() {
+      const S = Cryo.Config.STATE;
+      if (this.state === S.PLAYING) {
+        this.state = S.PAUSED;
+        Cryo.UI.showScreen(this.state);
+        Cryo.Audio.updateWind(0.12, false, 0);
+      } else if (this.state === S.PAUSED) {
+        this.resume();
+      }
+    }
+
+    resume() {
+      if (this.state === Cryo.Config.STATE.PAUSED) {
+        this.state = Cryo.Config.STATE.PLAYING;
+        Cryo.UI.showScreen(this.state);
+        Cryo.Controls.clearAll();
+      }
+    }
+
+    toggleMute() {
+      Cryo.Audio.unlock();
+      const muted = Cryo.Audio.toggleMute();
+      this.save.muted = muted;
+      persistSave(this.save);
+      Cryo.UI.setMutedIcon(muted);
+    }
+
+    resetProgress() {
+      this.save = createEmptySave();
+      persistSave(this.save);
+      Cryo.UI.renderLevelSelect(this.save);
+      Cryo.UI.showToast("Expedition records cleared", 1800);
+    }
+
+    nextLevel() {
+      if (this.currentLevelIndex >= Cryo.Levels.count - 1) {
+        this._showGrandVictory();
+      } else {
+        this.loadLevel(this.currentLevelIndex + 1, true);
+      }
+    }
+
+    _showGrandVictory() {
+      let totalTime = 0;
+      let totalCores = 0;
+      let maxCores = 0;
+      let peakRpm = 0;
+      let totalScore = 0;
+
+      Cryo.Levels.all.forEach((lvl) => {
+        maxCores += lvl.cores.length;
+        const rec = this.save.levels[lvl.id];
+        if (rec) {
+          totalTime += rec.bestTime || 0;
+          totalCores += rec.bestCores || 0;
+          peakRpm = Math.max(peakRpm, rec.bestRpm || 0);
+          totalScore += rec.bestScore || 0;
+        }
+      });
+
+      Cryo.UI.showVictory({ totalTime, totalCores, maxCores, peakRpm, totalScore });
+      this.state = Cryo.Config.STATE.VICTORY;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    _snapCamera() {
+      const vw = this.renderer.width;
+      const vh = this.renderer.height;
+      const lvl = this.levelState.level;
+      const targetX = this.player.x + this.player.w * 0.5 - vw * 0.45;
+      const targetY = this.player.y + this.player.h * 0.5 - vh * 0.56;
+      this.camera.x = Cryo.Physics.clamp(targetX, 0, Math.max(0, lvl.width - vw));
+      this.camera.y = Cryo.Physics.clamp(targetY, -40, Math.max(0, lvl.height - vh));
+    }
+
+    _updateCamera(dt) {
+      const vw = this.renderer.width;
+      const vh = this.renderer.height;
+      const lvl = this.levelState.level;
+      const C = Cryo.Config.CAMERA;
+
+      if (this.state === Cryo.Config.STATE.TITLE) {
+        // Gentle scenic pan across the opening glacial outpost
+        const panSpan = Math.max(0, lvl.width - vw);
+        const tx = panSpan * (0.14 + (Math.sin(this.worldTime * 0.14) + 1) * 0.25);
+        const ty = Cryo.Physics.clamp(lvl.height - vh - 40, 0, Math.max(0, lvl.height - vh));
+        this.camera.x += (tx - this.camera.x) * Math.min(1, dt * 1.4);
+        this.camera.y += (ty - this.camera.y) * Math.min(1, dt * 1.4);
+        return;
+      }
+
+      const lookX = this.player.facing * C.LOOKAHEAD_X + this.player.vx * 0.18;
+      const lookY = this.player.vy * 0.08 - C.LOOKAHEAD_Y;
+      const tx = this.player.x + this.player.w * 0.5 + lookX - vw * 0.5;
+      const ty = this.player.y + this.player.h * 0.5 + lookY - vh * 0.54;
+
+      const clampedX = Cryo.Physics.clamp(tx, 0, Math.max(0, lvl.width - vw));
+      const clampedY = Cryo.Physics.clamp(ty, -60, Math.max(0, lvl.height - vh));
+
+      const k = 1 - Math.exp(-C.SMOOTH * dt);
+      this.camera.x += (clampedX - this.camera.x) * k;
+      this.camera.y += (clampedY - this.camera.y) * k;
+    }
+
+    _triggerCryoPulse(player) {
+      const cx = player.x + player.w * 0.5;
+      const cy = player.y + player.h * 0.5;
+      const R = Cryo.Config.PLAYER.PULSE_RADIUS;
+
+      Cryo.Audio.playPulse();
+      Cryo.Particles.spawnRing(cx, cy, R, "#67e8f9", 0.44, 4);
+      Cryo.Particles.spawnRing(cx, cy, R * 0.65, "#ccfbf1", 0.3, 2.5);
+      Cryo.Particles.spawnBurst(cx, cy, 22, {
+        color: "#a5f3fc",
+        minSpeed: 90,
+        maxSpeed: 290,
+        gravity: 60,
+        life: 0.48
+      });
+      this.shakeMag = Math.max(this.shakeMag, 5.5);
+
+      // Freeze nearby mist platforms into solid ice!
+      for (let i = 0; i < this.levelState.mists.length; i++) {
+        const m = this.levelState.mists[i];
+        const mx = m.x + m.w * 0.5;
+        const my = m.y + m.h * 0.5;
+        const dist = Math.hypot(mx - cx, my - cy);
+        if (dist <= R + m.w * 0.45) {
+          m.freezeTimer = Cryo.Config.PLAYER.MIST_FREEZE_DURATION;
+          Cryo.Particles.spawnBurst(mx, my, 12, {
+            color: "#e0f7ff",
+            minSpeed: 40,
+            maxSpeed: 130,
+            gravity: 40
+          });
+        }
+      }
+
+      // Flip nearby wind vane switches!
+      for (let i = 0; i < this.levelState.switches.length; i++) {
+        const sw = this.levelState.switches[i];
+        if (Math.hypot(sw.x - cx, sw.y - 46 - cy) <= R) {
+          this._toggleSwitch(sw);
+        }
+      }
+
+      // Supercharge nearby relays!
+      for (let i = 0; i < this.levelState.relays.length; i++) {
+        const r = this.levelState.relays[i];
+        if (r.completed) continue;
+        if (Math.hypot(r.x - cx, r.y - 74 - cy) <= R) {
+          r.progress = Math.min(1, r.progress + Cryo.Config.PLAYER.PULSE_RELAY_BOOST);
+          if (r.progress >= 1) {
+            this._completeRelay(r);
+          }
+        }
+      }
+    }
+
+    _toggleSwitch(sw) {
+      if (sw.cooldown > 0) return;
+      sw.cooldown = 0.7;
+      this.levelState.switchStates[sw.id] = !this.levelState.switchStates[sw.id];
+      const on = this.levelState.switchStates[sw.id];
+      Cryo.Audio.playSwitch();
+      Cryo.Particles.spawnRing(sw.x, sw.y - 52, 68, on ? "#5eead4" : "#e5b869", 0.36, 3);
+      Cryo.UI.showToast(on ? `${sw.label} ACTIVATED — UPDRAFT BOOSTED` : `${sw.label} RESET`, 2000);
+    }
+
+    _completeRelay(relay) {
+      relay.completed = true;
+      relay.progress = 1;
+      relay.tetherActive = false;
+      this.hitStopTimer = 0.045;
+      this.shakeMag = Math.max(this.shakeMag, 6);
+      Cryo.Audio.playRelayComplete();
+      Cryo.Particles.spawnRing(relay.x, relay.y - 74, 130, "#5eead4", 0.55, 4);
+      Cryo.Particles.spawnBurst(relay.x, relay.y - 74, 24, {
+        color: "#99f6e4",
+        minSpeed: 80,
+        maxSpeed: 260,
+        gravity: 90,
+        life: 0.65
+      });
+
+      const remaining = this.levelState.relays.filter((r) => !r.completed).length;
+      if (remaining === 0) {
+        this.levelState.gate.unlocked = true;
+        Cryo.Audio.playGateReady();
+        Cryo.UI.showToast("ALL RELAYS CALIBRATED — EXIT GATE UNLOCKED", 2900);
+      } else {
+        Cryo.UI.showToast(
+          `RELAY ${relay.label} LOCKED (${remaining} LEFT)`,
+          1900
+        );
+      }
+    }
+
+    _respawnAtCheckpoint(reason) {
+      if (this.respawnLockTimer > 0) return;
+      this.respawnLockTimer = 0.25;
+      Cryo.Audio.playHazard();
+      Cryo.Particles.spawnBurst(
+        this.player.x + this.player.w * 0.5,
+        this.player.y + this.player.h * 0.5,
+        20,
+        { color: "#bae6fd", minSpeed: 90, maxSpeed: 280, gravity: 320 }
+      );
+      this.shakeMag = 8;
+
+      const cp = this.levelState.activeCheckpoint;
+      this.player.x = cp.x - this.player.w * 0.5;
+      this.player.y = cp.y - this.player.h - 4;
+      this.player.vx = 0;
+      this.player.vy = -120;
+      this.player.grounded = false;
+      this.player.standingMover = null;
+      this.player.pulseCooldown = 0;
+      Cryo.Particles.resetForLevel(this.levelState, this.player);
+
+      // Restore brittle ice so player is never soft-locked
+      this.levelState.brittles.forEach((b) => {
+        b.state = "intact";
+        b.timer = 0;
+      });
+
+      if (reason === "spikes") {
+        Cryo.UI.showToast("ICE IMPACT — RESTORED AT CHECKPOINT", 1600);
+      }
+    }
+
+    _updateEntities(dt) {
+      const px = this.player.x + this.player.w * 0.5;
+      const py = this.player.y + this.player.h * 0.5;
+
+      // Checkpoints
+      for (let i = 0; i < this.levelState.checkpoints.length; i++) {
+        const cp = this.levelState.checkpoints[i];
+        if (Math.hypot(cp.x - px, cp.y - 16 - py) < 58) {
+          if (!cp.activated) {
+            cp.activated = true;
+            this.levelState.activeCheckpoint = { x: cp.x, y: cp.y };
+            Cryo.Particles.spawnBurst(cp.x, cp.y - 24, 10, {
+              color: "#5eead4",
+              minSpeed: 40,
+              maxSpeed: 120,
+              gravity: 60
+            });
+          } else {
+            this.levelState.activeCheckpoint = { x: cp.x, y: cp.y };
+          }
+        }
+      }
+
+      // Wind Vane Switches (touch or pulse toggles them)
+      for (let i = 0; i < this.levelState.switches.length; i++) {
+        const sw = this.levelState.switches[i];
+        sw.cooldown = Math.max(0, sw.cooldown - dt);
+        if (Math.hypot(sw.x - px, sw.y - 40 - py) < 42) {
+          this._toggleSwitch(sw);
+        }
+      }
+
+      // Cryo Cores (collectibles)
+      for (let i = 0; i < this.levelState.cores.length; i++) {
+        const c = this.levelState.cores[i];
+        if (c.collected) continue;
+        if (Math.hypot(c.x - px, c.y - py) < 34) {
+          c.collected = true;
+          this.hitStopTimer = 0.032;
+          Cryo.Audio.playCore();
+          Cryo.Particles.spawnRing(c.x, c.y, 64, "#fde68a", 0.36, 3);
+          Cryo.Particles.spawnBurst(c.x, c.y, 16, {
+            color: "#fef3c7",
+            minSpeed: 70,
+            maxSpeed: 210,
+            gravity: 60
+          });
+          Cryo.UI.showToast("CRYO CORE COLLECTED", 1400);
+        }
+      }
+
+      // Anemometer Relays
+      let maxTether = 0;
+      const R = Cryo.Config.RELAY.RADIUS;
+      for (let i = 0; i < this.levelState.relays.length; i++) {
+        const r = this.levelState.relays[i];
+        const hubX = r.x;
+        const hubY = r.y - 74;
+        const localW = Cryo.Physics.evaluateWindAt(hubX, hubY, this.levelState, this.worldTime);
+        const targetSpin = r.completed ? 9.5 : 2.1 + (localW.speed / 120) + r.progress * 6.5;
+        r.rotorAngle += targetSpin * dt;
+
+        if (r.completed) continue;
+
+        const dist = Math.hypot(hubX - px, hubY - py);
+        if (dist <= R) {
+          r.tetherActive = true;
+          const windBonus = Cryo.Physics.clamp(this.player.windMs / 18, 0, 1) * Cryo.Config.RELAY.CALIBRATE_WIND_BONUS;
+          r.progress = Math.min(1, r.progress + (Cryo.Config.RELAY.CALIBRATE_BASE_RATE + windBonus) * dt);
+          maxTether = Math.max(maxTether, r.progress);
+          if (r.progress >= 1) {
+            this._completeRelay(r);
+          }
+        } else {
+          r.tetherActive = false;
+          // Gentle retention so quick fly-bys still feel rewarding
+          r.progress = Math.max(0, r.progress - dt * 0.08);
+        }
+      }
+
+      // Update dynamic wind audio bed
+      const windNorm = Cryo.Physics.clamp(this.player.windMs / 24, 0, 1.5);
+      Cryo.Audio.updateWind(windNorm, this.player.sailOpen, maxTether);
+
+      // Extraction gate completion check
+      const g = this.levelState.gate;
+      if (g.unlocked) {
+        if (
+          px > g.x - Cryo.Config.GATE.WIDTH * 0.48 &&
+          px < g.x + Cryo.Config.GATE.WIDTH * 0.48 &&
+          py > g.y - Cryo.Config.GATE.HEIGHT &&
+          py < g.y + 8
+        ) {
+          this._completeLevel();
+        }
+      }
+    }
+
+    _completeLevel() {
+      const lvl = this.levelState.level;
+      const coresCollected = this.levelState.cores.filter((c) => c.collected).length;
+      const timeBonus = Math.max(0, Math.round((lvl.parTime * 1.9 - this.elapsedTime) * 18));
+      const score = 1000 + coresCollected * 450 + timeBonus + Math.min(500, this.player.peakRpm);
+
+      const prev = this.save.levels[lvl.id];
+      const isNewBest = !prev || score > (prev.bestScore || 0);
+      this.save.levels[lvl.id] = {
+        completed: true,
+        bestTime: prev && prev.bestTime ? Math.min(prev.bestTime, this.elapsedTime) : this.elapsedTime,
+        bestCores: Math.max(prev ? prev.bestCores || 0 : 0, coresCollected),
+        bestRpm: Math.max(prev ? prev.bestRpm || 0 : 0, this.player.peakRpm),
+        bestScore: Math.max(prev ? prev.bestScore || 0 : 0, score)
+      };
+      persistSave(this.save);
+
+      Cryo.Audio.playLevelComplete();
+      Cryo.Audio.updateWind(0.15, false, 0);
+
+      Cryo.UI.showLevelComplete(
+        lvl,
+        {
+          time: this.elapsedTime,
+          cores: coresCollected,
+          peakRpm: this.player.peakRpm,
+          score,
+          isNewBest
+        },
+        this.currentLevelIndex >= Cryo.Levels.count - 1
+      );
+
+      this.state = Cryo.Config.STATE.LEVEL_COMPLETE;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    _step(dt) {
+      this.worldTime += dt;
+      this.shakeMag = Math.max(0, this.shakeMag - dt * 26);
+
+      // System hotkeys
+      const sys = Cryo.Controls.consumeSystemActions();
+      if (sys.mute) this.toggleMute();
+      if (sys.pause) {
+        if (this.state === Cryo.Config.STATE.PLAYING || this.state === Cryo.Config.STATE.PAUSED) {
+          this.togglePause();
+        }
+      }
+      if (sys.restart && this.state === Cryo.Config.STATE.PLAYING) {
+        this.restartLevel();
+        return;
+      }
+
+      if (this.state !== Cryo.Config.STATE.PLAYING) {
+        // Keep ambient world breathing on title/overlays
+        Cryo.Physics.updateMovingPlatforms(this.levelState, this.worldTime);
+        for (let i = 0; i < this.levelState.relays.length; i++) {
+          this.levelState.relays[i].rotorAngle += 2.6 * dt;
+        }
+        Cryo.Particles.update(dt, this.worldTime, this.levelState, null);
+        this._updateCamera(dt);
+        return;
+      }
+
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer -= dt;
+        return;
+      }
+
+      this.respawnLockTimer = Math.max(0, this.respawnLockTimer - dt);
+      this.elapsedTime += dt;
+
+      Cryo.Controls.sampleStep();
+      Cryo.Physics.updateMovingPlatforms(this.levelState, this.worldTime);
+      Cryo.Physics.updateBrittlePlatforms(this.levelState, dt, {
+        onBrittleBreak: (b) => {
+          Cryo.Audio.playCrack();
+          Cryo.Particles.spawnBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, 14, {
+            color: "#bae6fd",
+            minSpeed: 40,
+            maxSpeed: 160,
+            gravity: 340
+          });
+        }
+      });
+      Cryo.Physics.updateMistPlatforms(this.levelState, dt);
+
+      Cryo.Physics.updatePlayer(this.player, this.levelState, Cryo.Controls, dt, this.worldTime, {
+        onJump: () => {
+          Cryo.Audio.playJump();
+          Cryo.Particles.spawnBurst(
+            this.player.x + this.player.w * 0.5,
+            this.player.y + this.player.h,
+            8,
+            { color: "#e0f7ff", minSpeed: 30, maxSpeed: 95, gravity: 120, life: 0.3 }
+          );
+        },
+        onLand: (strength) => {
+          Cryo.Audio.playLand(strength);
+          Cryo.Particles.spawnBurst(
+            this.player.x + this.player.w * 0.5,
+            this.player.y + this.player.h,
+            Math.round(5 + strength * 7),
+            { color: "#e0f7ff", minSpeed: 25, maxSpeed: 120 * strength, gravity: 180, life: 0.32 }
+          );
+        },
+        onSailToggle: (open) => {
+          Cryo.Audio.playSailToggle(open);
+        },
+        onPulse: (p) => {
+          this._triggerCryoPulse(p);
+        },
+        onBrittleCrack: () => {
+          Cryo.Audio.playCrack();
+          this.shakeMag = Math.max(this.shakeMag, 2);
+        },
+        onHazard: (reason) => {
+          this._respawnAtCheckpoint(reason);
+        }
+      });
+
+      this._updateEntities(dt);
+      Cryo.Particles.update(dt, this.worldTime, this.levelState, this.player);
+      this._updateCamera(dt);
+      Cryo.UI.updateHud(this.levelState, this.player, this.elapsedTime);
+    }
+
+    _loop(timestamp) {
+      const rawDt = Math.min(
+        Cryo.Config.MAX_FRAME_DT,
+        Math.max(0, (timestamp - this._lastTimestamp) / 1000)
+      );
+      this._lastTimestamp = timestamp;
+      this._accumulator += rawDt;
+
+      const fixed = Cryo.Config.FIXED_DT;
+      while (this._accumulator >= fixed) {
+        this._step(fixed);
+        this._accumulator -= fixed;
+      }
+
+      const sx = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
+      const sy = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
+
+      this.renderer.render(
+        this.levelState,
+        this.player,
+        this.camera,
+        this.worldTime,
+        sx,
+        sy,
+        this.state === Cryo.Config.STATE.TITLE
+      );
+
+      this._rafId = global.requestAnimationFrame((t) => this._loop(t));
+    }
+  }
+
+  Cryo.Game = new GameController();
+})(window);
