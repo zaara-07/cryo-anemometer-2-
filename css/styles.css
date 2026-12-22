@@ -1845,6 +1845,42 @@ kbd {
   border-color: rgba(94, 234, 212, 0.55);
 }
 
+.level-card.locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+  background: rgba(8, 20, 32, 0.62);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.level-card.locked:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.36);
+  box-shadow: none;
+}
+
+.level-card.locked .level-status-tag {
+  color: #94a3b8;
+}
+
+.level-lock-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #cbd5e1;
+  opacity: 0.85;
+}
+
+.unlock-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.16);
+  border: 1px solid #5eead4;
+  color: #99f6e4;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
 .level-card-swatch {
   height: 6px;
   border-radius: 99px;

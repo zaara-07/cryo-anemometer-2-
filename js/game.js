@@ -13,6 +13,7 @@
       particles: "standard",
       shake: true,
       showHints: true,
+      unlockedMaxId: 1,
       levels: {}
     };
   }
@@ -170,7 +171,16 @@
     }
 
     loadLevel(index, enterPlay) {
-      this.currentLevelIndex = Math.max(0, Math.min(Cryo.Levels.count - 1, index));
+      const targetIdx = Math.max(0, Math.min(Cryo.Levels.count - 1, index));
+      const targetLvl = Cryo.Levels.get(targetIdx);
+      if (enterPlay && !Cryo.UI.isLevelUnlocked(targetLvl, this.save)) {
+        Cryo.UI.showToast(
+          `COMPLETE SECTOR ${String(targetLvl.id - 1).padStart(2, "0")} TO UNLOCK ${targetLvl.code}`,
+          2200
+        );
+        return;
+      }
+      this.currentLevelIndex = targetIdx;
       this.levelState = Cryo.Levels.createRuntimeState(this.currentLevelIndex);
       this.player = this._createPlayer(this.levelState.level.spawn);
       this.elapsedTime = 0;
@@ -322,15 +332,44 @@
     }
 
     resetProgress() {
-      // Preserve audio/visual preferences when clearing sector progress
+      // Preserve audio/visual preferences while re-locking sequential sectors
       this.save.levels = {};
+      this.save.unlockedMaxId = 1;
       persistSave(this.save);
       Cryo.UI.renderLevelSelect(this.save);
       Cryo.UI.updateMenuMeta(this.save);
-      Cryo.UI.showToast("Expedition records cleared", 1800);
+      Cryo.UI.showToast("Progress reset — SECTOR 01 & Tutorial ready", 2000);
     }
 
     nextLevel() {
+      // If advancing directly from the All-Balanced banner, save completion & unlock next bay first!
+      if (
+        this.state === Cryo.Config.STATE.PLAYING &&
+        this.levelState &&
+        this.levelState.allTargetsAnnounced
+      ) {
+        const lvl = this.levelState.level;
+        const coresCollected = this.levelState.cores.filter((c) => c.collected).length;
+        const timeBonus = Math.max(0, Math.round((lvl.parTime * 1.9 - this.elapsedTime) * 18));
+        const score = Math.max(
+          0,
+          1000 + coresCollected * 450 + timeBonus + Math.min(500, this.player.peakRpm) - (this.penaltyPoints || 0)
+        );
+        const prev = this.save.levels[lvl.id];
+        this.save.levels[lvl.id] = {
+          completed: true,
+          bestTime: prev && prev.bestTime ? Math.min(prev.bestTime, this.elapsedTime) : this.elapsedTime,
+          bestCores: Math.max(prev ? prev.bestCores || 0 : 0, coresCollected),
+          bestRpm: Math.max(prev ? prev.bestRpm || 0 : 0, this.player.peakRpm),
+          bestScore: Math.max(prev ? prev.bestScore || 0 : 0, score)
+        };
+        const nextLvl = Cryo.Levels.all.find((l) => l.id === lvl.id + 1);
+        if (nextLvl) {
+          this.save.unlockedMaxId = Math.max(this.save.unlockedMaxId || 1, nextLvl.id);
+        }
+        persistSave(this.save);
+      }
+
       if (this.currentLevelIndex >= Cryo.Levels.count - 1) {
         this._showGrandVictory();
       } else {
@@ -1378,7 +1417,8 @@
       const score = Math.max(0, 1000 + coresCollected * 450 + timeBonus + Math.min(500, this.player.peakRpm) - (this.penaltyPoints || 0));
 
       const prev = this.save.levels[lvl.id];
-      const isNewBest = !prev || score > (prev.bestScore || 0);
+      const wasCompleted = !!(prev && prev.completed);
+      const isNewBest = !prev || !prev.bestTime || this.elapsedTime < prev.bestTime;
       this.save.levels[lvl.id] = {
         completed: true,
         bestTime: prev && prev.bestTime ? Math.min(prev.bestTime, this.elapsedTime) : this.elapsedTime,
@@ -1386,6 +1426,16 @@
         bestRpm: Math.max(prev ? prev.bestRpm || 0 : 0, this.player.peakRpm),
         bestScore: Math.max(prev ? prev.bestScore || 0 : 0, score)
       };
+
+      // Unlock next sequential bay on first completion
+      let unlockedLabel = null;
+      const nextLvl = Cryo.Levels.all.find((l) => l.id === lvl.id + 1);
+      if (nextLvl) {
+        this.save.unlockedMaxId = Math.max(this.save.unlockedMaxId || 1, nextLvl.id);
+        if (!wasCompleted && !lvl.isTutorial) {
+          unlockedLabel = `${nextLvl.code} — ${nextLvl.name}`;
+        }
+      }
       persistSave(this.save);
 
       Cryo.Audio.playLevelComplete();
@@ -1400,7 +1450,8 @@
           score,
           isNewBest
         },
-        this.currentLevelIndex >= Cryo.Levels.count - 1
+        this.currentLevelIndex >= Cryo.Levels.count - 1,
+        unlockedLabel
       );
 
       this.state = Cryo.Config.STATE.LEVEL_COMPLETE;

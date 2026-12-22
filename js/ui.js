@@ -114,6 +114,7 @@
         completeRpm: byId("complete-rpm"),
         completeScore: byId("complete-score"),
         completeNewBest: byId("complete-new-best"),
+        completeUnlocked: byId("complete-unlocked"),
         completeNextBtn: byId("btn-complete-next"),
 
         failReason: byId("fail-reason-badge"),
@@ -840,45 +841,68 @@
       }, duration);
     }
 
+    isLevelUnlocked(level, saveData) {
+      if (level.isTutorial || level.id <= 1) return true;
+      const prevRec = saveData.levels[level.id - 1];
+      return !!(prevRec && prevRec.completed);
+    }
+
     renderLevelSelect(saveData) {
       const grid = this.els.levelGrid;
       grid.innerHTML = "";
       let completedCount = 0;
+      let unlockedCount = 0;
+      let totalBestTime = 0;
       const mainTotal = Cryo.Levels.all.filter((l) => !l.isTutorial).length;
 
       Cryo.Levels.all.forEach((lvl, idx) => {
         const theme = Cryo.Config.THEMES[lvl.theme];
         const rec = saveData.levels[lvl.id] || {};
-        if (rec.completed && !lvl.isTutorial) completedCount++;
+        const unlocked = this.isLevelUnlocked(lvl, saveData);
+        if (rec.completed && !lvl.isTutorial) {
+          completedCount++;
+          if (rec.bestTime) totalBestTime += rec.bestTime;
+        }
+        if (unlocked && !lvl.isTutorial) unlockedCount++;
 
-        const statusTag = rec.completed
-          ? (lvl.isTutorial ? "CLEARED" : "CALIBRATED")
-          : (lvl.isTutorial ? "TRAINING" : "READY");
+        const statusTag = !unlocked
+          ? "LOCKED"
+          : rec.completed
+            ? (lvl.isTutorial ? "CLEARED" : "CALIBRATED")
+            : (lvl.isTutorial ? "TRAINING" : "READY");
 
         const card = document.createElement("button");
         card.type = "button";
-        card.className = "level-card" + (rec.completed ? " completed" : "");
+        card.disabled = !unlocked;
+        card.setAttribute("aria-disabled", unlocked ? "false" : "true");
+        card.className =
+          "level-card" +
+          (rec.completed ? " completed" : "") +
+          (!unlocked ? " locked" : "");
         card.innerHTML = `
-          <div class="level-card-swatch" style="background: ${theme.swatch}"></div>
+          <div class="level-card-swatch" style="background: ${unlocked ? theme.swatch : "#334155"}"></div>
           <div class="level-card-top">
             <span class="level-num">${lvl.code}</span>
             <span class="level-status-tag">${statusTag}</span>
           </div>
           <div class="level-card-name">${lvl.name}</div>
-          <div class="level-card-desc">${lvl.description}</div>
+          <div class="level-card-desc">${unlocked ? lvl.description : `Complete SECTOR ${String(lvl.id - 1).padStart(2, "0")} to unlock this bay.`}</div>
           <div class="level-card-meta">
             <span>◆ ${rec.bestCores || 0}/${lvl.cores.length}</span>
-            <span>${rec.bestTime ? formatTime(rec.bestTime) : "--:--.-"}</span>
+            <span>${rec.bestTime ? formatTime(rec.bestTime) : (unlocked ? "--:--.-" : "LOCKED")}</span>
           </div>
         `;
-        card.addEventListener("click", () => this.callbacks.onSelectLevel(idx));
+        if (unlocked) {
+          card.addEventListener("click", () => this.callbacks.onSelectLevel(idx));
+        }
         grid.appendChild(card);
       });
 
-      this.els.totalProgress.textContent = `${completedCount} / ${mainTotal} Sectors Complete`;
+      const bestStr = totalBestTime > 0 ? ` · Best Total ${formatTime(totalBestTime)}` : "";
+      this.els.totalProgress.textContent = `${completedCount} / ${mainTotal} Complete · ${unlockedCount} Unlocked${bestStr}`;
     }
 
-    showLevelComplete(level, stats, isLastLevel) {
+    showLevelComplete(level, stats, isLastLevel, unlockedLabel) {
       this.els.completeSector.textContent = `${level.code} CALIBRATED`;
       this.els.completeName.textContent = level.name;
       this.els.completeTime.textContent = formatTime(stats.time);
@@ -886,6 +910,14 @@
       this.els.completeRpm.textContent = Math.round(stats.peakRpm).toString();
       this.els.completeScore.textContent = stats.score.toLocaleString();
       this.els.completeNewBest.classList.toggle("hidden", !stats.isNewBest);
+      if (this.els.completeUnlocked) {
+        if (unlockedLabel) {
+          this.els.completeUnlocked.textContent = `UNLOCKED: ${unlockedLabel}`;
+          this.els.completeUnlocked.classList.remove("hidden");
+        } else {
+          this.els.completeUnlocked.classList.add("hidden");
+        }
+      }
       this.els.completeNextBtn.textContent = isLastLevel ? "VIEW SUMMARY →" : "NEXT LEVEL →";
     }
 
