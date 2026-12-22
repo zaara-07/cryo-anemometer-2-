@@ -82,6 +82,7 @@
       );
 
       this._drawWindZones(ctx, levelState, theme, time);
+      this._drawPressureZones(ctx, levelState, time);
       this._drawWindStreaks(ctx, levelState, theme, time);
       if (levelState.level.isTutorial) {
         this._drawTutorialSafetyBanner(ctx, levelState);
@@ -90,6 +91,7 @@
       this._drawMoverCables(ctx, levelState, theme, time);
       this._drawPlatforms(ctx, levelState, theme, time);
       this._drawHazards(ctx, levelState, time);
+      this._drawBarriers(ctx, levelState, theme, time);
       this._drawCheckpoints(ctx, levelState, theme, time);
       this._drawSwitches(ctx, levelState, theme, time);
       this._drawGate(ctx, levelState, theme, time);
@@ -1283,6 +1285,129 @@
       ctx.restore();
     }
 
+    _drawPressureZones(ctx, levelState, time) {
+      const zones = levelState.pressureZones;
+      if (!zones || zones.length === 0) return;
+
+      ctx.save();
+      for (let i = 0; i < zones.length; i++) {
+        const pz = zones[i];
+        const isWarn = pz.phase === "warning";
+        const isSurge = pz.phase === "surge";
+
+        ctx.fillStyle = isSurge
+          ? `rgba(244, 63, 94, ${(0.14 + Math.sin(time * 16 + i) * 0.06).toFixed(2)})`
+          : isWarn
+            ? `rgba(251, 191, 36, ${(0.10 + Math.sin(time * 10 + i) * 0.05).toFixed(2)})`
+            : "rgba(56, 189, 248, 0.045)";
+        this._roundRect(ctx, pz.x, pz.y, pz.w, pz.h, 14);
+        ctx.fill();
+
+        ctx.strokeStyle = isSurge
+          ? "rgba(251, 113, 133, 0.65)"
+          : isWarn
+            ? "rgba(251, 191, 36, 0.55)"
+            : "rgba(103, 232, 249, 0.2)";
+        ctx.lineWidth = isSurge ? 2.4 : 1.5;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -time * (isSurge ? 68 : 22);
+        this._roundRect(ctx, pz.x, pz.y, pz.w, pz.h, 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Animated surge ripple rings
+        if (isSurge || isWarn) {
+          const cx = pz.x + pz.w * 0.5;
+          const cy = pz.y + pz.h * 0.5;
+          const rr = ((time * (isSurge ? 95 : 42) + i * 50) % 110) + 18;
+          ctx.strokeStyle = isSurge ? "rgba(254, 205, 211, 0.45)" : "rgba(254, 240, 138, 0.32)";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Header label & kPa delta readout
+        ctx.font = "700 10px 'Cascadia Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        const status = isSurge ? `SURGE +${pz.kpaDelta}kPa` : isWarn ? `UNSTABLE +${pz.kpaDelta}kPa` : `CALM ${pz.kpaDelta >= 0 ? "+" : ""}${pz.kpaDelta}kPa`;
+        ctx.fillStyle = isSurge ? "#ffe4e6" : isWarn ? "#fde68a" : "rgba(186, 230, 253, 0.6)";
+        ctx.fillText(`${pz.label || "PRESSURE"} · ${status}`, pz.x + pz.w * 0.5, pz.y + 18);
+
+        if (isWarn || isSurge) {
+          const bw = pz.w - 36;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+          ctx.fillRect(pz.x + 18, pz.y + pz.h - 10, bw, 4);
+          ctx.fillStyle = isSurge ? "#fb7185" : "#fbbf24";
+          ctx.fillRect(pz.x + 18, pz.y + pz.h - 10, bw * Math.max(0, Math.min(1, pz.progress || 0)), 4);
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawBarriers(ctx, levelState, theme, time) {
+      const barriers = levelState.barriers;
+      if (!barriers || barriers.length === 0) return;
+
+      for (let i = 0; i < barriers.length; i++) {
+        const b = barriers[i];
+        const half = (b.len || 150) * 0.5;
+        const thick = b.thick || 14;
+
+        ctx.save();
+        ctx.translate(b.cx, b.cy);
+
+        // Swept boundary hint ring
+        ctx.strokeStyle = "rgba(103, 232, 249, 0.14)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, half, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.rotate(b.angle || 0);
+
+        // Rotating metallic reactor deflector blade
+        ctx.fillStyle = theme.metalDark;
+        this._roundRect(ctx, -half, -thick * 0.5, b.len, thick, 6);
+        ctx.fill();
+
+        // Glowing cyan/amber energy edges
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(-half + 6, -thick * 0.5 + 1.5, b.len - 12, 3);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(-half + 6, thick * 0.5 - 4.5, b.len - 12, 3);
+
+        ctx.strokeStyle = "#e0f7ff";
+        ctx.lineWidth = 1.3;
+        this._roundRect(ctx, -half, -thick * 0.5, b.len, thick, 6);
+        ctx.stroke();
+
+        // Glowing tip bumper caps
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(-half + 5, 0, thick * 0.36, 0, Math.PI * 2);
+        ctx.arc(half - 5, 0, thick * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Central hub cap
+        ctx.fillStyle = theme.metalMid;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#e5b869";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = Math.sin(time * 8 + i) > 0 ? "#67e8f9" : "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
     _drawHazards(ctx, levelState, time) {
       ctx.save();
       for (let i = 0; i < levelState.hazards.length; i++) {
@@ -1500,6 +1625,16 @@
         } else {
           ctx.fillStyle = active ? "#99f6e4" : "#fde68a";
           ctx.fillText(badgeText, hubX, hubY - 36);
+        }
+
+        // Auto-reversing countdown ring for periodic reversing reactor valves
+        if (sw.autoReverseInterval) {
+          const frac = Math.max(0, Math.min(1, (sw.autoReverseTimer || 0) / sw.autoReverseInterval));
+          ctx.strokeStyle = frac < 0.25 ? "#f0abfc" : "rgba(251, 191, 36, 0.72)";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(hubX, hubY, 32, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
+          ctx.stroke();
         }
 
         // EMP warning / active lock feedback on valve

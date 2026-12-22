@@ -257,6 +257,21 @@
       );
     }
 
+    playBarrierBounce() {
+      this._playTone(260, 0.12, "triangle", 0.11, 140);
+      this._playTone(540, 0.09, "sine", 0.08, 360, 0.015);
+    }
+
+    playValveAutoReverse() {
+      this._playTone(460, 0.14, "sine", 0.08, 280);
+      this._playTone(300, 0.16, "triangle", 0.07, 520, 0.08);
+    }
+
+    playPressureSurge() {
+      this._playTone(150, 0.32, "sawtooth", 0.07, 92);
+      this._playTone(720, 0.18, "sine", 0.04, 480, 0.04);
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

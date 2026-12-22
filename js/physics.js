@@ -37,6 +37,78 @@
     );
   }
 
+  function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq <= 0.0001) return { dist: Math.hypot(px - x1, py - y1), cx: x1, cy: y1 };
+    const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+    const cx = x1 + t * dx;
+    const cy = y1 + t * dy;
+    return { dist: Math.hypot(px - cx, py - cy), cx, cy };
+  }
+
+  /**
+   * Updates rotating airflow deflector barriers.
+   */
+  function updateBarriers(levelState, time) {
+    if (!levelState || !levelState.barriers) return;
+    for (let i = 0; i < levelState.barriers.length; i++) {
+      const b = levelState.barriers[i];
+      b.angle = (b.offset || 0) + time * (b.speed || 1.15);
+      const half = (b.len || 150) * 0.5;
+      const cos = Math.cos(b.angle);
+      const sin = Math.sin(b.angle);
+      b.x1 = b.cx - cos * half;
+      b.y1 = b.cy - sin * half;
+      b.x2 = b.cx + cos * half;
+      b.y2 = b.cy + sin * half;
+      b.hitCooldown = Math.max(0, (b.hitCooldown || 0) - 1 / 60);
+    }
+  }
+
+  /**
+   * Updates unstable cryo-pressure zones (calm -> warning -> surge).
+   */
+  function updatePressureZones(levelState, time, callbacks) {
+    if (!levelState || !levelState.pressureZones) return;
+    for (let i = 0; i < levelState.pressureZones.length; i++) {
+      const pz = levelState.pressureZones[i];
+      const period = pz.period || 7.2;
+      const warnDur = pz.warnDur || 1.5;
+      const surgeDur = pz.surgeDur || 2.1;
+      const calmDur = Math.max(1.5, period - warnDur - surgeDur);
+      const p = (((time + (pz.offset || 0)) % period) + period) % period;
+      const prevPhase = pz.phase || "calm";
+
+      if (p < calmDur) {
+        pz.phase = "calm";
+        pz.progress = 0;
+        pz.surgeVx = 0;
+        pz.surgeVy = 0;
+        pz.kpaDelta = Math.round(Math.sin(time * 2 + i) * 4);
+      } else if (p < calmDur + warnDur) {
+        pz.phase = "warning";
+        pz.progress = (p - calmDur) / warnDur;
+        pz.surgeVx = Math.sin(time * 9 + i) * 55;
+        pz.surgeVy = Math.cos(time * 7 + i) * 40;
+        pz.kpaDelta = Math.round(10 + pz.progress * 14);
+      } else {
+        pz.phase = "surge";
+        pz.progress = 1 - (p - calmDur - warnDur) / surgeDur;
+        // Turbulent swirling reactor pressure wave
+        const mag = pz.power || 340;
+        pz.surgeVx = Math.sin(time * 3.8 + i * 1.9) * mag;
+        pz.surgeVy = Math.cos(time * 4.4 + i * 1.2) * (mag * 0.72) - 90;
+        pz.kpaDelta = Math.round(28 + Math.sin(time * 12 + i) * 14);
+      }
+
+      if (pz.phase !== prevPhase && pz.phase === "surge" && callbacks && callbacks.onPressureSurge) {
+        callbacks.onPressureSurge(pz);
+      }
+    }
+  }
+
   /**
    * Computes deterministic airflow contribution from a single cup rotor tower.
    *
@@ -309,6 +381,21 @@
           wy += zState.vy * feather;
           inZone = true;
           maxZoneStrength = Math.max(maxZoneStrength, zState.strength);
+        }
+      }
+    }
+
+    // Add unstable pressure zone turbulence when active
+    if (levelState.pressureZones) {
+      for (let i = 0; i < levelState.pressureZones.length; i++) {
+        const pz = levelState.pressureZones[i];
+        if (x >= pz.x && x <= pz.x + pz.w && y >= pz.y && y <= pz.y + pz.h) {
+          wx += pz.surgeVx || 0;
+          wy += pz.surgeVy || 0;
+          if (pz.phase === "surge") {
+            inZone = true;
+            maxZoneStrength = Math.max(maxZoneStrength, 1.15);
+          }
         }
       }
     }
@@ -672,6 +759,32 @@
 
     player.invulnTimer = Math.max(0, (player.invulnTimer || 0) - dt);
 
+    // Check rotating airflow barrier deflections
+    if (levelState.barriers) {
+      const pcx = player.x + player.w * 0.5;
+      const pcy = player.y + player.h * 0.5;
+      for (let i = 0; i < levelState.barriers.length; i++) {
+        const b = levelState.barriers[i];
+        if (b.hitCooldown > 0 || b.x1 === undefined) continue;
+        const res = pointToSegmentDist(pcx, pcy, b.x1, b.y1, b.x2, b.y2);
+        const hitRadius = (b.thick || 14) * 0.5 + 15;
+        if (res.dist < hitRadius) {
+          b.hitCooldown = 0.28;
+          const nx = res.dist > 0.1 ? (pcx - res.cx) / res.dist : Math.cos(b.angle + Math.PI * 0.5);
+          const ny = res.dist > 0.1 ? (pcy - res.cy) / res.dist : Math.sin(b.angle + Math.PI * 0.5);
+          const push = b.push || 360;
+          player.vx = nx * push + Math.sign(b.speed || 1) * -ny * 95;
+          player.vy = ny * push - 140;
+          player.grounded = false;
+          player.standingMover = null;
+          player.squashX = 1.24;
+          player.squashY = 0.78;
+          if (callbacks && callbacks.onBarrierHit) callbacks.onBarrierHit(b, res.cx, res.cy);
+          break;
+        }
+      }
+    }
+
     // Check periodic dangerous brittle frost fractures (knockback + penalty, keeps puzzle playable!)
     if (player.invulnTimer <= 0) {
       for (let i = 0; i < levelState.brittles.length; i++) {
@@ -863,6 +976,9 @@
     computePressureNetwork,
     findRotor,
     aabbOverlap,
+    pointToSegmentDist,
+    updateBarriers,
+    updatePressureZones,
     getWindZoneState,
     evaluateWindAt,
     updateMovingPlatforms,

@@ -545,6 +545,21 @@
             Cryo.Particles.spawnRing(sw.x, sw.y - 52, 48, "#5eead4", 0.34, 2.4);
           }
         }
+        // Periodic auto-reversing frost valve logic!
+        if (sw.autoReverseInterval && !this.levelState.allTargetsAnnounced) {
+          sw.autoReverseTimer = (sw.autoReverseTimer || sw.autoReverseInterval) - dt;
+          if (sw.autoReverseTimer <= 0) {
+            sw.autoReverseTimer = sw.autoReverseInterval;
+            this.levelState.switchStates[sw.id] = !this.levelState.switchStates[sw.id];
+            const reversed = this.levelState.switchStates[sw.id];
+            sw.targetAngleDeg = reversed ? 60 : -60;
+            sw.feedbackTimer = 1.4;
+            sw.feedbackText = reversed ? "AUTO-REV +" : "AUTO-REV -";
+            Cryo.Audio.playValveAutoReverse();
+            Cryo.Particles.spawnRing(sw.x, sw.y - 52, 62, "#f0abfc", 0.38, 3);
+            Cryo.UI.showToast(`${sw.label} AUTO-REVERSED AIRFLOW`, 1800);
+          }
+        }
       }
       for (let i = 0; i < this.levelState.relays.length; i++) {
         const r = this.levelState.relays[i];
@@ -1340,6 +1355,8 @@
         // Keep ambient world breathing on title/overlays
         Cryo.Physics.updateMovingPlatforms(this.levelState, this.worldTime);
         Cryo.Physics.updateBrittlePlatforms(this.levelState, dt, null, this.worldTime);
+        Cryo.Physics.updateBarriers(this.levelState, this.worldTime);
+        Cryo.Physics.updatePressureZones(this.levelState, this.worldTime, null);
         for (let i = 0; i < this.levelState.relays.length; i++) {
           this.levelState.relays[i].rotorAngle += 2.6 * dt;
         }
@@ -1405,6 +1422,19 @@
         this.worldTime
       );
       Cryo.Physics.updateMistPlatforms(this.levelState, dt);
+      Cryo.Physics.updateBarriers(this.levelState, this.worldTime);
+      Cryo.Physics.updatePressureZones(this.levelState, this.worldTime, {
+        onPressureSurge: (pz) => {
+          const dist = Math.hypot(
+            pz.x + pz.w * 0.5 - (this.player.x + this.player.w * 0.5),
+            pz.y + pz.h * 0.5 - (this.player.y + this.player.h * 0.5)
+          );
+          if (dist < 560) {
+            Cryo.Audio.playPressureSurge();
+            this.shakeMag = Math.max(this.shakeMag, 3.5);
+          }
+        }
+      });
 
       Cryo.Physics.updatePlayer(this.player, this.levelState, Cryo.Controls, dt, this.worldTime, {
         onJump: () => {
@@ -1472,6 +1502,18 @@
             2300
           );
           this._damageHull(1, "frost");
+        },
+        onBarrierHit: (_b, hx, hy) => {
+          Cryo.Audio.playBarrierBounce();
+          this.shakeMag = Math.max(this.shakeMag, 5.5);
+          Cryo.Particles.spawnRing(hx, hy, 48, "#67e8f9", 0.28, 3);
+          Cryo.Particles.spawnBurst(hx, hy, 10, {
+            color: "#e0fbff",
+            minSpeed: 55,
+            maxSpeed: 185,
+            gravity: 110,
+            life: 0.34
+          });
         },
         onHazard: (reason) => {
           this._respawnAtCheckpoint(reason);

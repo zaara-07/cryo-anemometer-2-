@@ -830,6 +830,113 @@
         { x: 1645, y: 600, text: "FEED P-04 & P-05 → EXIT" }
       ],
       gate: { x: 2530, y: 500 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 9 — Reactor Tempest (Rotating Barriers, Surges & Reversing Valves)
+       Ultimate reactor chamber combining rotating deflector barriers, unstable
+       pressure zones, auto-reversing frost valves, EMP & moving fractures.
+       ---------------------------------------------------------------------- */
+    {
+      id: 9,
+      code: "SECTOR 09",
+      name: "Reactor Tempest",
+      description: "Conquer rotating airflow barriers, unstable pressure surges, auto-reversing valves, and moving fractures.",
+      theme: "storm",
+      empConfig: { interval: 12.5, warningTime: 3.0, lockDuration: 5.0 },
+      width: 2960,
+      height: 1260,
+      parTime: 128,
+      timeLimit: 265,
+      baseWind: { x: 25, y: -8 },
+      spawn: { x: 95, y: 810 },
+      platforms: [
+        { x: 0, y: 870, w: 300, h: 410, kind: "rock" },
+        { x: 0, y: 0, w: 42, h: 1260, kind: "rock" },
+        { x: 2918, y: 0, w: 42, h: 1260, kind: "rock" },
+        // R-01 West Reactor Intake (+ Valve 9A)
+        { x: 340, y: 760, w: 300, h: 520, kind: "rock" },
+        // R-02 Upper Containment catwalk (+ Auto-Reversing Valve 9B)
+        { x: 920, y: 440, w: 380, h: 42, kind: "ice", oneWay: true },
+        // R-03 Lower Reactor Floor (+ Auto-Reversing Valve 9C)
+        { x: 920, y: 890, w: 380, h: 390, kind: "rock" },
+        // R-04 Central Barrier Core (+ Valve 9D)
+        { x: 1620, y: 660, w: 380, h: 620, kind: "rock" },
+        // R-05 Final Containment Spire & Airlock
+        { x: 2300, y: 520, w: 660, h: 760, kind: "rock" }
+      ],
+      brittles: [
+        { isMoving: true, startX: 655, startY: 590, endX: 790, endY: 495, w: 108, h: 24, period: 4.4, offset: 0, dangerOffset: 0.4 },
+        { isMoving: true, startX: 1350, startY: 790, endX: 1495, endY: 685, w: 108, h: 24, period: 4.6, offset: 1.1, dangerOffset: 2.3 },
+        { isMoving: true, startX: 2045, startY: 615, endX: 2180, endY: 535, w: 106, h: 24, period: 4.2, offset: 2.0, dangerOffset: 4.1 }
+      ],
+      mists: [
+        { x: 1340, y: 440, w: 140, h: 24 },
+        { x: 2050, y: 410, w: 130, h: 24 }
+      ],
+      movers: [],
+      hazards: [
+        { x: 405, y: 738, w: 58, h: 22, dir: "up" },
+        { x: 1675, y: 638, w: 64, h: 22, dir: "up" },
+        { x: 2390, y: 498, w: 68, h: 22, dir: "up" }
+      ],
+      barriers: [
+        // Sweeping reactor deflector blades!
+        { cx: 790, cy: 650, len: 164, thick: 14, speed: 1.25, offset: 0, push: 360 },
+        { cx: 1470, cy: 525, len: 178, thick: 14, speed: -1.15, offset: 1.0, push: 380 },
+        { cx: 2145, cy: 495, len: 166, thick: 14, speed: 1.35, offset: 2.1, push: 370 }
+      ],
+      pressureZones: [
+        { x: 650, y: 310, w: 260, h: 320, period: 7.2, warnDur: 1.5, surgeDur: 2.1, offset: 0, power: 320, label: "SURGE A" },
+        { x: 1995, y: 290, w: 280, h: 350, period: 8.0, warnDur: 1.5, surgeDur: 2.2, offset: 3.6, power: 340, label: "SURGE B" }
+      ],
+      networkLinks: [
+        { from: "r1", to: "r2", gain: 4.5, label: "+4.5" },
+        { from: "r1", to: "r3", gain: 3.5, label: "+3.5" },
+        { from: "r2", to: "r4", gain: 4.5, label: "+4.5" },
+        { from: "r2", to: "r3", gain: -2.0, label: "-2.0" },
+        { from: "r3", to: "r4", gain: 4.0, label: "+4.0" },
+        { from: "r4", to: "r5", gain: 5.5, label: "+5.5" }
+      ],
+      windZones: [
+        { shape: "vortex", cx: 1470, cy: 760, r: 195, power: 390, spin: -1, pull: 70, label: "REACTOR EYE" },
+        { x: 615, y: 370, w: 280, h: 380, vx: 160, vy: -520, rotorId: "r1", mode: "steady", label: "INTAKE DUCT" },
+        { x: 1300, y: 320, w: 300, h: 220, vx: 310, vy: -100, altVx: -260, altVy: -110, switchId: "v9b", switchBehavior: "invert", rotorId: "r2", mode: "steady", label: "REVERSING N" },
+        { x: 1300, y: 690, w: 300, h: 200, vx: 290, vy: -160, altVx: -250, altVy: -170, switchId: "v9c", switchBehavior: "invert", rotorId: "r3", mode: "steady", label: "REVERSING S" },
+        { x: 1700, y: 260, w: 220, h: 400, vx: 0, vy: -560, rotorId: "r4", mode: "steady", label: "BARRIER LIFT" },
+        { x: 2490, y: 300, w: 250, h: 220, vx: 290, vy: -120, rotorId: "r5", mode: "steady", label: "REACTOR EXIT" }
+      ],
+      switches: [
+        { id: "v9a", x: 395, y: 760, label: "VALVE 9A", pressureLinks: [{ to: "r1", gain: 2.0, kpa: 8 }] },
+        { id: "v9b", x: 1005, y: 440, label: "VALVE 9B", autoReverseInterval: 9.5, pressureLinks: [{ to: "r2", gain: 2.5, kpa: 10 }] },
+        { id: "v9c", x: 1005, y: 890, label: "VALVE 9C", autoReverseInterval: 10.8, pressureLinks: [{ to: "r3", gain: 3.0, kpa: 12 }] },
+        { id: "v9d", x: 1920, y: 660, label: "VALVE 9D", pressureLinks: [{ to: "r5", gain: 2.5, kpa: 10 }, { to: "r4", gain: 2.0, kpa: 8 }] }
+      ],
+      relays: [
+        { id: "r1", x: 525, y: 760, label: "R-01", targetAngle: 25, startAngle: 170, targetMs: 23.0 },
+        { id: "r2", x: 1135, y: 440, label: "R-02", targetAngle: 85, startAngle: 230, targetMs: 18.5 },
+        { id: "r3", x: 1135, y: 890, label: "R-03", targetAngle: 330, startAngle: 155, targetMs: 17.5 },
+        { id: "r4", x: 1805, y: 660, label: "R-04", targetAngle: 0, startAngle: 145, targetMs: 29.0 },
+        { id: "r5", x: 2550, y: 520, label: "R-05", targetAngle: 50, startAngle: 205, targetMs: 19.0 }
+      ],
+      cores: [
+        { id: "c1", x: 790, y: 380 },
+        { id: "c2", x: 1470, y: 610 },
+        { id: "c3", x: 2145, y: 320 }
+      ],
+      checkpoints: [
+        { x: 525, y: 760 },
+        { x: 1135, y: 440 },
+        { x: 1135, y: 890 },
+        { x: 1805, y: 660 },
+        { x: 2550, y: 520 }
+      ],
+      signs: [
+        { x: 210, y: 870, text: "REACTOR: ROTATING BARRIERS" },
+        { x: 1135, y: 440, text: "9B AUTO-REVERSES AIRFLOW" },
+        { x: 1805, y: 660, text: "TIME SURGE + FRACTURES" }
+      ],
+      gate: { x: 2810, y: 520 }
     }
   ];
 
@@ -888,6 +995,7 @@
           cooldown: 0,
           angleDeg: 0,
           targetAngleDeg: 0,
+          autoReverseTimer: s.autoReverseInterval || 0,
           hovered: false,
           dragging: false,
           feedbackTimer: 0,
@@ -902,6 +1010,12 @@
       valveAngles: {},
       networkPressure: 100,
       networkLinks: (level.networkLinks || []).map((l) => Object.assign({}, l)),
+      barriers: (level.barriers || []).map((b) =>
+        Object.assign({}, b, { angle: b.offset || 0, hitCooldown: 0 })
+      ),
+      pressureZones: (level.pressureZones || []).map((pz) =>
+        Object.assign({}, pz, { phase: "calm", progress: 0, surgeVx: 0, surgeVy: 0, kpaDelta: 0 })
+      ),
       relays: (level.relays || []).map((r, i) => {
         const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;
         const startDeg = r.startAngle !== undefined ? r.startAngle : (target + 135) % 360;
