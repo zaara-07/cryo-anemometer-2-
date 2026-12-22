@@ -291,6 +291,16 @@
       this._playTone(740, 0.07, "square", 0.045, 580);
     }
 
+    playReactorActivate() {
+      // Deep ignition bass swell + shimmering aurora chord
+      this._playTone(98, 0.95, "sawtooth", 0.14, 196);
+      this._playTone(196, 0.85, "triangle", 0.12, 392, 0.05);
+      const chord = [523.25, 659.25, 783.99, 987.77, 1318.5, 1567.98];
+      chord.forEach((n, idx) =>
+        this._playTone(n, 0.88, "triangle", 0.1, null, 0.08 + idx * 0.065)
+      );
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

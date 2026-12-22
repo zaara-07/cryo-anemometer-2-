@@ -937,6 +937,126 @@
         { x: 1805, y: 660, text: "TIME SURGE + FRACTURES" }
       ],
       gate: { x: 2810, y: 520 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 10 — Absolute Zero Reactor (Grand Finale Challenge)
+       6 coupled towers encircle a monumental Central Cryo-Reactor that charges
+       from every balanced tower and ignites when all gauges hit target!
+       ---------------------------------------------------------------------- */
+    {
+      id: 10,
+      code: "SECTOR 10",
+      name: "Absolute Zero Reactor",
+      description: "Finale: balance 6 coupled towers through EMP pulses, reversing valves, and moving fractures to ignite the Central Reactor.",
+      theme: "aurora",
+      empConfig: { interval: 11.5, warningTime: 3.0, lockDuration: 5.0 },
+      width: 3160,
+      height: 1360,
+      parTime: 145,
+      timeLimit: 300,
+      baseWind: { x: 22, y: -8 },
+      spawn: { x: 95, y: 900 },
+      // Central Cryo-Reactor Core — activates when ALL 6 gauges balance!
+      reactor: { cx: 1580, cy: 610, r: 92, label: "ABSOLUTE ZERO CORE" },
+      platforms: [
+        { x: 0, y: 960, w: 300, h: 420, kind: "rock" },
+        { x: 0, y: 0, w: 44, h: 1360, kind: "rock" },
+        { x: 3116, y: 0, w: 44, h: 1360, kind: "rock" },
+        // Z-01 Far West Intake (+ Valve 10A)
+        { x: 340, y: 840, w: 310, h: 540, kind: "rock" },
+        // Z-02 Upper West Wing (+ Auto-Reversing Valve 10B)
+        { x: 860, y: 430, w: 340, h: 42, kind: "ice", oneWay: true },
+        // Z-03 Lower West Wing
+        { x: 860, y: 940, w: 340, h: 440, kind: "rock" },
+        // Central reactor lower observation deck
+        { x: 1410, y: 920, w: 340, h: 42, kind: "ice", oneWay: true },
+        // Z-04 Upper East Wing (+ Auto-Reversing Valve 10C)
+        { x: 1960, y: 430, w: 340, h: 42, kind: "ice", oneWay: true },
+        // Z-05 Lower East Wing (+ Valve 10D)
+        { x: 1960, y: 940, w: 340, h: 440, kind: "rock" },
+        // Z-06 Far East Summit Spire & Final Airlock
+        { x: 2510, y: 600, w: 650, h: 780, kind: "rock" }
+      ],
+      brittles: [
+        { isMoving: true, startX: 660, startY: 640, endX: 775, endY: 505, w: 108, h: 24, period: 4.3, offset: 0, dangerOffset: 0.3 },
+        { isMoving: true, startX: 1215, startY: 455, endX: 1380, endY: 410, w: 108, h: 24, period: 4.5, offset: 1.1, dangerOffset: 2.2 },
+        { isMoving: true, startX: 1775, startY: 410, endX: 1915, endY: 455, w: 108, h: 24, period: 4.6, offset: 1.9, dangerOffset: 3.7 },
+        { isMoving: true, startX: 2315, startY: 770, endX: 2435, endY: 645, w: 106, h: 24, period: 4.2, offset: 2.6, dangerOffset: 1.4 }
+      ],
+      mists: [
+        { x: 1245, y: 930, w: 130, h: 24 },
+        { x: 1790, y: 930, w: 130, h: 24 }
+      ],
+      movers: [],
+      hazards: [
+        { x: 405, y: 818, w: 58, h: 22, dir: "up" },
+        { x: 1540, y: 898, w: 72, h: 22, dir: "up" },
+        { x: 2595, y: 578, w: 68, h: 22, dir: "up" }
+      ],
+      barriers: [
+        { cx: 1265, cy: 690, len: 168, thick: 14, speed: 1.2, offset: 0, push: 370 },
+        { cx: 1895, cy: 690, len: 168, thick: 14, speed: -1.2, offset: 1.4, push: 370 },
+        { cx: 1580, cy: 360, len: 180, thick: 14, speed: 1.35, offset: 0.7, push: 380 }
+      ],
+      pressureZones: [
+        { x: 645, y: 310, w: 235, h: 320, period: 7.4, warnDur: 1.5, surgeDur: 2.0, offset: 0, power: 320, label: "CORE SURGE A" },
+        { x: 2280, y: 310, w: 245, h: 340, period: 7.8, warnDur: 1.5, surgeDur: 2.0, offset: 3.4, power: 330, label: "CORE SURGE B" }
+      ],
+      networkLinks: [
+        { from: "r1", to: "r2", gain: 4.5, label: "+4.5" },
+        { from: "r1", to: "r3", gain: 3.5, label: "+3.5" },
+        { from: "r2", to: "r4", gain: 4.0, label: "+4.0" },
+        { from: "r2", to: "r3", gain: -2.0, label: "-2.0" },
+        { from: "r3", to: "r5", gain: 4.5, label: "+4.5" },
+        { from: "r3", to: "r1", gain: 2.0, label: "+2.0" },
+        { from: "r4", to: "r6", gain: 5.0, label: "+5.0" },
+        { from: "r4", to: "r5", gain: -2.0, label: "-2.0" },
+        { from: "r5", to: "r6", gain: 4.5, label: "+4.5" },
+        { from: "r6", to: "r4", gain: 2.0, label: "+2.0" }
+      ],
+      windZones: [
+        { shape: "vortex", cx: 1580, cy: 610, r: 225, power: 400, spin: 1, pull: 65, label: "CORE VORTEX" },
+        { x: 610, y: 400, w: 255, h: 420, vx: 150, vy: -520, rotorId: "r1", mode: "steady", label: "WEST INTAKE" },
+        { x: 1200, y: 280, w: 260, h: 200, vx: 300, vy: -100, altVx: -260, altVy: -100, switchId: "v10b", switchBehavior: "invert", rotorId: "r2", mode: "steady", label: "UPPER W" },
+        { x: 1200, y: 740, w: 220, h: 200, vx: 290, vy: -150, rotorId: "r3", mode: "steady", label: "LOWER W" },
+        { x: 2280, y: 310, w: 240, h: 240, vx: 300, vy: -110, altVx: -250, altVy: -110, switchId: "v10c", switchBehavior: "invert", rotorId: "r4", mode: "steady", label: "UPPER E" },
+        { x: 2280, y: 690, w: 230, h: 240, vx: 250, vy: -540, rotorId: "r5", mode: "steady", label: "EAST LIFT" },
+        { x: 2740, y: 380, w: 250, h: 220, vx: 300, vy: -120, rotorId: "r6", mode: "steady", label: "SUMMIT EXIT" }
+      ],
+      switches: [
+        { id: "v10a", x: 395, y: 840, label: "VALVE 10A", pressureLinks: [{ to: "r1", gain: 2.0, kpa: 8 }] },
+        { id: "v10b", x: 945, y: 430, label: "VALVE 10B", autoReverseInterval: 9.5, pressureLinks: [{ to: "r2", gain: 2.5, kpa: 10 }] },
+        { id: "v10c", x: 2045, y: 430, label: "VALVE 10C", autoReverseInterval: 11.0, pressureLinks: [{ to: "r4", gain: 2.5, kpa: 10 }] },
+        { id: "v10d", x: 2045, y: 940, label: "VALVE 10D", pressureLinks: [{ to: "r5", gain: 3.0, kpa: 12 }, { to: "r6", gain: 2.0, kpa: 8 }] }
+      ],
+      relays: [
+        { id: "r1", x: 525, y: 840, label: "Z-01", targetAngle: 20, startAngle: 165, targetMs: 24.0 },
+        { id: "r2", x: 1065, y: 430, label: "Z-02", targetAngle: 80, startAngle: 225, targetMs: 18.0 },
+        { id: "r3", x: 1065, y: 940, label: "Z-03", targetAngle: 330, startAngle: 155, targetMs: 15.0 },
+        { id: "r4", x: 2155, y: 430, label: "Z-04", targetAngle: 60, startAngle: 210, targetMs: 19.5 },
+        { id: "r5", x: 2155, y: 940, label: "Z-05", targetAngle: 300, startAngle: 135, targetMs: 28.5 },
+        { id: "r6", x: 2810, y: 600, label: "Z-06", targetAngle: 45, startAngle: 195, targetMs: 22.0 }
+      ],
+      cores: [
+        { id: "c1", x: 775, y: 440 },
+        { id: "c2", x: 1580, y: 820 },
+        { id: "c3", x: 2395, y: 390 }
+      ],
+      checkpoints: [
+        { x: 525, y: 840 },
+        { x: 1065, y: 430 },
+        { x: 1065, y: 940 },
+        { x: 2155, y: 430 },
+        { x: 2155, y: 940 },
+        { x: 2810, y: 600 }
+      ],
+      signs: [
+        { x: 205, y: 960, text: "BALANCE ALL 6 → REACTOR" },
+        { x: 1580, y: 920, text: "ABSOLUTE ZERO CORE" },
+        { x: 2680, y: 600, text: "FINAL SUMMIT AIRLOCK" }
+      ],
+      gate: { x: 3015, y: 600 }
     }
   ];
 
@@ -1030,6 +1150,14 @@
       pressureZones: (level.pressureZones || []).map((pz) =>
         Object.assign({}, pz, { phase: "calm", progress: 0, surgeVx: 0, surgeVy: 0, kpaDelta: 0 })
       ),
+      reactor: level.reactor
+        ? Object.assign({}, level.reactor, {
+            charge: 0,
+            activated: false,
+            ringAngle: 0,
+            pulse: 0
+          })
+        : null,
       relays: (level.relays || []).map((r, i) => {
         const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;
         const startDeg = r.startAngle !== undefined ? r.startAngle : (target + 135) % 360;

@@ -1228,13 +1228,41 @@
       const allReached = totalRelays > 0 && atTargetCount === totalRelays;
       this.levelState.allGaugesAtTarget = allReached;
 
+      // Update Central Cryo-Reactor charge & ring spin (if present in chamber)
+      const reactor = this.levelState.reactor;
+      if (reactor) {
+        const targetCharge = totalRelays > 0 ? atTargetCount / totalRelays : 0;
+        reactor.charge += (targetCharge - reactor.charge) * Math.min(1, dt * 4.5);
+        reactor.ringAngle += (0.8 + reactor.charge * 5.2 + (reactor.activated ? 2.4 : 0)) * dt;
+        reactor.pulse = Math.max(0, (reactor.pulse || 0) - dt * 1.4);
+      }
+
       if (allReached && !this.levelState.allTargetsAnnounced) {
         this.levelState.allTargetTimer += dt;
         if (this.levelState.allTargetTimer >= 0.25) {
           this.levelState.allTargetsAnnounced = true;
           this.levelState.gate.unlocked = true;
-          this.shakeMag = Math.max(this.shakeMag, 6.5);
-          Cryo.Audio.playAllTargetsReached();
+          this.shakeMag = Math.max(this.shakeMag, reactor ? 10 : 6.5);
+
+          if (reactor) {
+            reactor.activated = true;
+            reactor.charge = 1;
+            reactor.pulse = 1;
+            Cryo.Audio.playReactorActivate();
+            Cryo.Particles.spawnRing(reactor.cx, reactor.cy, 290, "#5eead4", 0.9, 6);
+            Cryo.Particles.spawnRing(reactor.cx, reactor.cy, 210, "#e9d5ff", 0.72, 4.5);
+            Cryo.Particles.spawnRing(reactor.cx, reactor.cy, 130, "#fef3c7", 0.55, 3.5);
+            Cryo.Particles.spawnBurst(reactor.cx, reactor.cy, 44, {
+              color: "#99f6e4",
+              minSpeed: 100,
+              maxSpeed: 360,
+              gravity: 40,
+              life: 0.9
+            });
+          } else {
+            Cryo.Audio.playAllTargetsReached();
+          }
+
           // Celebrate across every tower simultaneously!
           for (let i = 0; i < totalRelays; i++) {
             const tr = this.levelState.relays[i];
@@ -1253,10 +1281,12 @@
             });
           }
           Cryo.UI.showToast(
-            this.levelState.level.isTutorial
-              ? "TUTORIAL BALANCED — CALIBRATION COMPLETE!"
-              : "ALL TOWER GAUGES AT TARGET — AIRLOCK ENERGIZED",
-            3200
+            reactor
+              ? "CENTRAL REACTOR ACTIVATED — FINAL AIRLOCK ENERGIZED!"
+              : this.levelState.level.isTutorial
+                ? "TUTORIAL BALANCED — CALIBRATION COMPLETE!"
+                : "ALL TOWER GAUGES AT TARGET — AIRLOCK ENERGIZED",
+            3600
           );
           if (this.levelState.level.isTutorial) {
             this._tutorialFinishTimer = 0.85;
@@ -1425,6 +1455,9 @@
         Cryo.Physics.updateBrittlePlatforms(this.levelState, dt, null, this.worldTime);
         Cryo.Physics.updateBarriers(this.levelState, this.worldTime);
         Cryo.Physics.updatePressureZones(this.levelState, this.worldTime, null);
+        if (this.levelState.reactor) {
+          this.levelState.reactor.ringAngle += 0.9 * dt;
+        }
         for (let i = 0; i < this.levelState.relays.length; i++) {
           this.levelState.relays[i].rotorAngle += 2.6 * dt;
         }

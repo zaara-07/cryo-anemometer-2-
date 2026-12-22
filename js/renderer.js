@@ -95,6 +95,7 @@
       this._drawCheckpoints(ctx, levelState, theme, time);
       this._drawSwitches(ctx, levelState, theme, time);
       this._drawGate(ctx, levelState, theme, time);
+      this._drawCentralReactor(ctx, levelState, time);
       this._drawRelays(ctx, levelState, player, theme, time);
       this._drawNetworkLinks(ctx, levelState, time);
       this._drawCores(ctx, levelState, theme, time);
@@ -1675,6 +1676,148 @@
         // EMP warning / active lock feedback on valve
         this._drawEmpOverlay(ctx, hubX, hubY, 27, sw, isEmpTarget, levelState.emp, time);
       }
+      ctx.restore();
+    }
+
+    _drawCentralReactor(ctx, levelState, time) {
+      const r = levelState.reactor;
+      if (!r) return;
+
+      const charge = Math.max(0, Math.min(1, r.charge || 0));
+      const online = !!r.activated;
+      const balancedCount = levelState.relays.filter((t) => t.atTarget || t.completed).length;
+      const total = levelState.relays.length;
+
+      ctx.save();
+
+      // 1. Live power beams feeding from every balanced tower into the reactor core!
+      for (let i = 0; i < levelState.relays.length; i++) {
+        const t = levelState.relays[i];
+        const tx = t.x;
+        const ty = t.y - 74;
+        const fed = t.atTarget || t.completed;
+        ctx.save();
+        ctx.strokeStyle = fed
+          ? (online ? "rgba(153, 246, 228, 0.9)" : "rgba(45, 212, 191, 0.62)")
+          : "rgba(100, 148, 178, 0.22)";
+        ctx.lineWidth = fed ? (online ? 4.2 : 2.6) : 1.2;
+        ctx.setLineDash(fed ? [12, 8] : [5, 10]);
+        ctx.lineDashOffset = -time * (fed ? 92 : 16);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(r.cx, r.cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 2. Activated power beam firing from Central Reactor straight to the Final Airlock!
+      if (online) {
+        const gx = levelState.gate.x;
+        const gy = levelState.gate.y - 48;
+        ctx.save();
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.9)";
+        ctx.lineWidth = 6 + Math.sin(time * 12) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(r.cx, r.cy);
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
+        ctx.strokeStyle = "#fef3c7";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(r.cx, r.cy);
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Outer volumetric plasma aura
+      const auraR = r.r * (1.35 + charge * 0.65 + (online ? Math.sin(time * 6) * 0.14 : 0));
+      const ag = ctx.createRadialGradient(r.cx, r.cy, 12, r.cx, r.cy, auraR);
+      if (online) {
+        ag.addColorStop(0, "rgba(236, 254, 255, 0.95)");
+        ag.addColorStop(0.28, "rgba(45, 212, 191, 0.68)");
+        ag.addColorStop(0.65, "rgba(168, 85, 247, 0.34)");
+        ag.addColorStop(1, "rgba(0,0,0,0)");
+      } else {
+        ag.addColorStop(0, `rgba(56, 216, 255, ${(0.22 + charge * 0.45).toFixed(2)})`);
+        ag.addColorStop(0.6, `rgba(14, 116, 144, ${(0.1 + charge * 0.22).toFixed(2)})`);
+        ag.addColorStop(1, "rgba(0,0,0,0)");
+      }
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(r.cx, r.cy, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4. Counter-rotating titanium containment rings
+      ctx.save();
+      ctx.translate(r.cx, r.cy);
+
+      // Outer ring
+      ctx.save();
+      ctx.rotate(r.ringAngle * 0.65);
+      ctx.strokeStyle = online ? "#5eead4" : "#38bdf8";
+      ctx.lineWidth = 6;
+      ctx.setLineDash([28, 16]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Middle counter-rotating ring
+      ctx.save();
+      ctx.rotate(-r.ringAngle * 1.15);
+      ctx.strokeStyle = online ? "#fde68a" : "#e5b869";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([18, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r * 0.74, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Inner plasma ring
+      ctx.fillStyle = "rgba(6, 18, 32, 0.85)";
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = online ? "#ccfbf1" : "rgba(103, 232, 249, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Live charge progress arc
+      ctx.strokeStyle = online ? "#5eead4" : "#2dd4bf";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r.r * 0.56, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * charge);
+      ctx.stroke();
+
+      // Glowing reactor sphere core
+      const coreR = r.r * (0.24 + charge * 0.16 + (online ? Math.sin(time * 9) * 0.03 : 0));
+      ctx.fillStyle = online ? "#ffffff" : "#67e8f9";
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // 5. Crisp holographic Reactor Telemetry Header
+      ctx.font = "700 11px 'Cascadia Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      const text = online
+        ? "REACTOR ONLINE — 100%"
+        : `${r.label} · ${balancedCount}/${total}`;
+      const bw = ctx.measureText(text).width + 20;
+      ctx.fillStyle = online ? "rgba(6, 44, 48, 0.92)" : "rgba(5, 18, 32, 0.88)";
+      ctx.strokeStyle = online ? "#5eead4" : "#38bdf8";
+      ctx.lineWidth = 1.5;
+      this._roundRect(ctx, r.cx - bw * 0.5, r.cy - r.r - 32, bw, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = online ? "#ccfbf1" : "#bae6fd";
+      ctx.fillText(text, r.cx, r.cy - r.r - 17);
+
       ctx.restore();
     }
 
