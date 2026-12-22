@@ -35,11 +35,17 @@
       this.els = {
         hud: byId("hud"),
         touch: byId("touch-controls"),
+        keyHint: byId("hud-key-hint"),
         screenTitle: byId("screen-title"),
         screenLevels: byId("screen-levels"),
+        screenInstructions: byId("screen-instructions"),
+        screenSettings: byId("screen-settings"),
         screenPause: byId("screen-pause"),
         screenComplete: byId("screen-level-complete"),
         screenVictory: byId("screen-victory"),
+
+        menuPlayMeta: byId("menu-play-meta"),
+        menuLevelsMeta: byId("menu-levels-meta"),
 
         dialCanvas: byId("anemometer-dial"),
         windSpeed: byId("hud-wind-speed"),
@@ -63,6 +69,14 @@
         levelGrid: byId("level-grid"),
         totalProgress: byId("total-progress-label"),
 
+        toggleAudio: byId("toggle-audio"),
+        rangeVolume: byId("range-volume"),
+        volumeValue: byId("setting-volume-value"),
+        toggleShake: byId("toggle-shake"),
+        toggleHints: byId("toggle-hints"),
+        resetBtn: byId("btn-reset-progress"),
+        resetConfirmActions: byId("reset-confirm-actions"),
+
         pauseSector: byId("pause-sector-label"),
 
         completeSector: byId("complete-sector-label"),
@@ -84,11 +98,68 @@
         this.dialCtx = this.els.dialCanvas.getContext("2d");
       }
 
-      // Wire button listeners
+      // Main menu & modal navigation listeners
       byId("btn-play").addEventListener("click", () => callbacks.onPlay());
       byId("btn-open-levels").addEventListener("click", () => callbacks.onOpenLevels());
-      byId("btn-close-levels").addEventListener("click", () => callbacks.onBackToTitle());
-      byId("btn-reset-progress").addEventListener("click", () => callbacks.onResetProgress());
+      byId("btn-open-instructions").addEventListener("click", () => callbacks.onOpenInstructions());
+      byId("btn-open-settings").addEventListener("click", () => callbacks.onOpenSettings());
+
+      byId("btn-close-levels").addEventListener("click", () => callbacks.onBackFromModal());
+      byId("btn-levels-back").addEventListener("click", () => callbacks.onBackFromModal());
+
+      byId("btn-close-instructions").addEventListener("click", () => callbacks.onBackFromModal());
+      byId("btn-instructions-back").addEventListener("click", () => callbacks.onBackFromModal());
+
+      byId("btn-close-settings").addEventListener("click", () => callbacks.onBackFromModal());
+      byId("btn-settings-done").addEventListener("click", () => callbacks.onBackFromModal());
+
+      // Instruction tabs
+      document.querySelectorAll("[data-inst-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.getAttribute("data-inst-tab");
+          document.querySelectorAll("[data-inst-tab]").forEach((t) => {
+            const active = t === tab;
+            t.classList.toggle("active", active);
+            t.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          document.querySelectorAll("[data-inst-panel]").forEach((panel) => {
+            panel.classList.toggle(
+              "hidden",
+              panel.getAttribute("data-inst-panel") !== target
+            );
+          });
+        });
+      });
+
+      // Settings controls
+      this.els.toggleAudio.addEventListener("click", () => callbacks.onToggleMute());
+      this.els.rangeVolume.addEventListener("input", () => {
+        const pct = Number(this.els.rangeVolume.value);
+        this.els.volumeValue.textContent = `${pct}%`;
+        callbacks.onSetVolume(pct / 100);
+      });
+      document.querySelectorAll("[data-particles]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          callbacks.onSetParticles(btn.getAttribute("data-particles"));
+        });
+      });
+      this.els.toggleShake.addEventListener("click", () => callbacks.onToggleShake());
+      this.els.toggleHints.addEventListener("click", () => callbacks.onToggleHints());
+
+      // Inline Reset Progress confirmation
+      this.els.resetBtn.addEventListener("click", () => {
+        this.els.resetBtn.classList.add("hidden");
+        this.els.resetConfirmActions.classList.remove("hidden");
+      });
+      byId("btn-reset-cancel").addEventListener("click", () => {
+        this.els.resetConfirmActions.classList.add("hidden");
+        this.els.resetBtn.classList.remove("hidden");
+      });
+      byId("btn-reset-confirm").addEventListener("click", () => {
+        this.els.resetConfirmActions.classList.add("hidden");
+        this.els.resetBtn.classList.remove("hidden");
+        callbacks.onResetProgress();
+      });
 
       byId("btn-mute").addEventListener("click", () => callbacks.onToggleMute());
       byId("btn-restart").addEventListener("click", () => callbacks.onRestartLevel());
@@ -96,6 +167,7 @@
 
       byId("btn-resume").addEventListener("click", () => callbacks.onResume());
       byId("btn-pause-restart").addEventListener("click", () => callbacks.onRestartLevel());
+      byId("btn-pause-settings").addEventListener("click", () => callbacks.onOpenSettings());
       byId("btn-pause-levels").addEventListener("click", () => callbacks.onOpenLevels());
       byId("btn-pause-title").addEventListener("click", () => callbacks.onBackToTitle());
 
@@ -110,6 +182,8 @@
       const S = Cryo.Config.STATE;
       this.els.screenTitle.classList.toggle("hidden", state !== S.TITLE);
       this.els.screenLevels.classList.toggle("hidden", state !== S.LEVEL_SELECT);
+      this.els.screenInstructions.classList.toggle("hidden", state !== S.INSTRUCTIONS);
+      this.els.screenSettings.classList.toggle("hidden", state !== S.SETTINGS);
       this.els.screenPause.classList.toggle("hidden", state !== S.PAUSED);
       this.els.screenComplete.classList.toggle("hidden", state !== S.LEVEL_COMPLETE);
       this.els.screenVictory.classList.toggle("hidden", state !== S.VICTORY);
@@ -117,9 +191,68 @@
       const showHud = state === S.PLAYING || state === S.PAUSED;
       this.els.hud.classList.toggle("hidden", !showHud);
 
-      const showTouch =
-        state === S.PLAYING && Cryo.Controls.isTouchDevice;
+      const showTouch = state === S.PLAYING && Cryo.Controls.isTouchDevice;
       this.els.touch.classList.toggle("hidden", !showTouch);
+
+      // Reset inline confirm state whenever leaving settings
+      if (state !== S.SETTINGS && this.els.resetConfirmActions) {
+        this.els.resetConfirmActions.classList.add("hidden");
+        this.els.resetBtn.classList.remove("hidden");
+      }
+    }
+
+    updateMenuMeta(saveData) {
+      const total = Cryo.Levels.count;
+      let done = 0;
+      let nextBay = 1;
+      let foundNext = false;
+      Cryo.Levels.all.forEach((lvl, i) => {
+        if (saveData.levels[lvl.id] && saveData.levels[lvl.id].completed) {
+          done++;
+        } else if (!foundNext) {
+          nextBay = i + 1;
+          foundNext = true;
+        }
+      });
+      if (this.els.menuLevelsMeta) {
+        this.els.menuLevelsMeta.textContent = `${done} / ${total}`;
+      }
+      if (this.els.menuPlayMeta) {
+        this.els.menuPlayMeta.textContent =
+          done === total
+            ? "REPLAY BAY 01"
+            : done > 0
+              ? `RESUME BAY 0${nextBay}`
+              : "START BAY 01";
+      }
+    }
+
+    syncSettingsUI(saveData) {
+      const audioOn = !saveData.muted;
+      this.els.toggleAudio.classList.toggle("active", audioOn);
+      this.els.toggleAudio.setAttribute("aria-checked", audioOn ? "true" : "false");
+
+      const volPct = Math.round((saveData.volume !== undefined ? saveData.volume : 0.85) * 100);
+      this.els.rangeVolume.value = String(volPct);
+      this.els.volumeValue.textContent = `${volPct}%`;
+
+      const density = saveData.particles || "standard";
+      document.querySelectorAll("[data-particles]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-particles") === density);
+      });
+
+      const shakeOn = saveData.shake !== false;
+      this.els.toggleShake.classList.toggle("active", shakeOn);
+      this.els.toggleShake.setAttribute("aria-checked", shakeOn ? "true" : "false");
+
+      const hintsOn = saveData.showHints !== false;
+      this.els.toggleHints.classList.toggle("active", hintsOn);
+      this.els.toggleHints.setAttribute("aria-checked", hintsOn ? "true" : "false");
+      if (this.els.keyHint) {
+        this.els.keyHint.classList.toggle("hidden", !hintsOn);
+      }
+
+      this.setMutedIcon(!!saveData.muted);
     }
 
     setupLevelHud(levelState) {

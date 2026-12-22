@@ -14,6 +14,8 @@
     STATE: {
       TITLE: "title",
       LEVEL_SELECT: "level_select",
+      INSTRUCTIONS: "instructions",
+      SETTINGS: "settings",
       PLAYING: "playing",
       PAUSED: "paused",
       LEVEL_COMPLETE: "level_complete",

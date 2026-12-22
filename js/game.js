@@ -9,6 +9,10 @@
   function createEmptySave() {
     return {
       muted: false,
+      volume: 0.85,
+      particles: "standard",
+      shake: true,
+      showHints: true,
       levels: {}
     };
   }
@@ -39,6 +43,7 @@
       this.canvas = null;
       this.renderer = null;
       this.state = Cryo.Config.STATE.TITLE;
+      this._returnState = Cryo.Config.STATE.TITLE;
       this.save = loadSave();
 
       this.currentLevelIndex = 0;
@@ -71,24 +76,34 @@
       global.addEventListener("resize", () => this.renderer.resize());
 
       Cryo.Controls.attach();
+      Cryo.Audio.setVolume(this.save.volume !== undefined ? this.save.volume : 0.85);
       Cryo.Audio.setMuted(this.save.muted);
+      Cryo.Particles.setDensity(this.save.particles || "standard");
 
       Cryo.UI.init({
         onPlay: () => this.startExpedition(),
         onOpenLevels: () => this.openLevelSelect(),
+        onOpenInstructions: () => this.openInstructions(),
+        onOpenSettings: () => this.openSettings(),
+        onBackFromModal: () => this.backFromModal(),
         onSelectLevel: (idx) => this.loadLevel(idx, true),
         onBackToTitle: () => this.goToTitle(),
         onResetProgress: () => this.resetProgress(),
         onToggleMute: () => this.toggleMute(),
+        onSetVolume: (v) => this.setVolume(v),
+        onSetParticles: (d) => this.setParticles(d),
+        onToggleShake: () => this.toggleShake(),
+        onToggleHints: () => this.toggleHints(),
         onRestartLevel: () => this.restartLevel(),
         onTogglePause: () => this.togglePause(),
         onResume: () => this.resume(),
         onNextLevel: () => this.nextLevel(),
         onReplayExpedition: () => this.startExpedition(0)
       });
-      Cryo.UI.setMutedIcon(this.save.muted);
+      Cryo.UI.syncSettingsUI(this.save);
+      Cryo.UI.updateMenuMeta(this.save);
 
-      // Prepare live animated title scene using Level 5 aurora or Level 1 dawn
+      // Prepare live animated frozen vault title scene
       this.loadLevel(0, false);
       this.state = Cryo.Config.STATE.TITLE;
       Cryo.UI.showScreen(this.state);
@@ -171,12 +186,42 @@
     }
 
     openLevelSelect() {
+      const S = Cryo.Config.STATE;
+      this._returnState = this.state === S.PAUSED ? S.PAUSED : S.TITLE;
       Cryo.UI.renderLevelSelect(this.save);
-      this.state = Cryo.Config.STATE.LEVEL_SELECT;
+      this.state = S.LEVEL_SELECT;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    openInstructions() {
+      const S = Cryo.Config.STATE;
+      this._returnState = this.state === S.PAUSED ? S.PAUSED : S.TITLE;
+      this.state = S.INSTRUCTIONS;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    openSettings() {
+      const S = Cryo.Config.STATE;
+      this._returnState = this.state === S.PAUSED ? S.PAUSED : S.TITLE;
+      Cryo.UI.syncSettingsUI(this.save);
+      this.state = S.SETTINGS;
+      Cryo.UI.showScreen(this.state);
+    }
+
+    backFromModal() {
+      const target =
+        this._returnState === Cryo.Config.STATE.PAUSED
+          ? Cryo.Config.STATE.PAUSED
+          : Cryo.Config.STATE.TITLE;
+      this.state = target;
+      if (target === Cryo.Config.STATE.TITLE) {
+        Cryo.UI.updateMenuMeta(this.save);
+      }
       Cryo.UI.showScreen(this.state);
     }
 
     goToTitle() {
+      Cryo.UI.updateMenuMeta(this.save);
       this.state = Cryo.Config.STATE.TITLE;
       Cryo.UI.showScreen(this.state);
     }
@@ -205,13 +250,47 @@
       const muted = Cryo.Audio.toggleMute();
       this.save.muted = muted;
       persistSave(this.save);
-      Cryo.UI.setMutedIcon(muted);
+      Cryo.UI.syncSettingsUI(this.save);
+    }
+
+    setVolume(val) {
+      Cryo.Audio.unlock();
+      const clamped = Math.max(0, Math.min(1, val));
+      this.save.volume = clamped;
+      Cryo.Audio.setVolume(clamped);
+      if (clamped > 0 && this.save.muted) {
+        this.save.muted = false;
+        Cryo.Audio.setMuted(false);
+      }
+      persistSave(this.save);
+      Cryo.UI.syncSettingsUI(this.save);
+    }
+
+    setParticles(density) {
+      this.save.particles = density;
+      Cryo.Particles.setDensity(density);
+      persistSave(this.save);
+      Cryo.UI.syncSettingsUI(this.save);
+    }
+
+    toggleShake() {
+      this.save.shake = this.save.shake === false;
+      persistSave(this.save);
+      Cryo.UI.syncSettingsUI(this.save);
+    }
+
+    toggleHints() {
+      this.save.showHints = this.save.showHints === false;
+      persistSave(this.save);
+      Cryo.UI.syncSettingsUI(this.save);
     }
 
     resetProgress() {
-      this.save = createEmptySave();
+      // Preserve audio/visual preferences when clearing sector progress
+      this.save.levels = {};
       persistSave(this.save);
       Cryo.UI.renderLevelSelect(this.save);
+      Cryo.UI.updateMenuMeta(this.save);
       Cryo.UI.showToast("Expedition records cleared", 1800);
     }
 
@@ -262,8 +341,16 @@
       const lvl = this.levelState.level;
       const C = Cryo.Config.CAMERA;
 
-      if (this.state === Cryo.Config.STATE.TITLE) {
-        // Gentle scenic pan across the opening glacial outpost
+      const S = Cryo.Config.STATE;
+      const onMenuPan =
+        this.state === S.TITLE ||
+        ((this.state === S.LEVEL_SELECT ||
+          this.state === S.INSTRUCTIONS ||
+          this.state === S.SETTINGS) &&
+          this._returnState !== S.PAUSED);
+
+      if (onMenuPan) {
+        // Gentle scenic pan across the cryogenic vault behind menus
         const panSpan = Math.max(0, lvl.width - vw);
         const tx = panSpan * (0.14 + (Math.sin(this.worldTime * 0.14) + 1) * 0.25);
         const ty = Cryo.Physics.clamp(lvl.height - vh - 40, 0, Math.max(0, lvl.height - vh));
@@ -554,8 +641,15 @@
       const sys = Cryo.Controls.consumeSystemActions();
       if (sys.mute) this.toggleMute();
       if (sys.pause) {
-        if (this.state === Cryo.Config.STATE.PLAYING || this.state === Cryo.Config.STATE.PAUSED) {
+        const S = Cryo.Config.STATE;
+        if (this.state === S.PLAYING || this.state === S.PAUSED) {
           this.togglePause();
+        } else if (
+          this.state === S.LEVEL_SELECT ||
+          this.state === S.INSTRUCTIONS ||
+          this.state === S.SETTINGS
+        ) {
+          this.backFromModal();
         }
       }
       if (sys.restart && this.state === Cryo.Config.STATE.PLAYING) {
@@ -651,8 +745,15 @@
         this._accumulator -= fixed;
       }
 
-      const sx = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
-      const sy = this.shakeMag > 0 ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
+      const shakeActive = this.save.shake !== false && this.shakeMag > 0;
+      const sx = shakeActive ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
+      const sy = shakeActive ? (Math.random() - 0.5) * this.shakeMag * 2 : 0;
+
+      const isMenuView =
+        this.state === Cryo.Config.STATE.TITLE ||
+        this.state === Cryo.Config.STATE.LEVEL_SELECT ||
+        this.state === Cryo.Config.STATE.INSTRUCTIONS ||
+        this.state === Cryo.Config.STATE.SETTINGS;
 
       this.renderer.render(
         this.levelState,
@@ -661,7 +762,7 @@
         this.worldTime,
         sx,
         sy,
-        this.state === Cryo.Config.STATE.TITLE
+        isMenuView
       );
 
       this._rafId = global.requestAnimationFrame((t) => this._loop(t));

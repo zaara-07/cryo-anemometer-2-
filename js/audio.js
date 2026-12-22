@@ -18,6 +18,7 @@
       this.tetherOsc = null;
       this.tetherGain = null;
       this.muted = false;
+      this.volume = 0.85;
       this.initialized = false;
       this.unlocked = false;
     }
@@ -30,7 +31,7 @@
       try {
         this.ctx = new AudioCtx();
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.muted ? 0 : 0.45;
+        this.masterGain.gain.value = this.muted ? 0 : this.volume * 0.55;
         this.masterGain.connect(this.ctx.destination);
 
         // Continuous filtered noise buffer for wind bed
@@ -98,10 +99,17 @@
       this.unlocked = true;
     }
 
+    setVolume(val) {
+      this.volume = Math.max(0, Math.min(1, val));
+      if (this.masterGain && this.ctx && !this.muted) {
+        this.masterGain.gain.setTargetAtTime(this.volume * 0.55, this.ctx.currentTime, 0.04);
+      }
+    }
+
     setMuted(muted) {
       this.muted = !!muted;
       if (this.masterGain && this.ctx) {
-        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.04);
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.55, this.ctx.currentTime, 0.04);
       }
     }
 

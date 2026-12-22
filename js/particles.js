@@ -15,13 +15,28 @@
       this.rings = [];
       this.windStreaks = [];
       this.pennant = [];
+      this.density = "standard";
       this._initSnow();
       this._initPennant(0, 0);
     }
 
+    setDensity(level) {
+      const next = level === "low" || level === "high" ? level : "standard";
+      if (next === this.density) return;
+      this.density = next;
+      this._initSnow();
+    }
+
     _initSnow() {
+      const counts =
+        this.density === "low"
+          ? { snow: 42, crystals: 14, plumes: 7 }
+          : this.density === "high"
+            ? { snow: 145, crystals: 56, plumes: 20 }
+            : { snow: 95, crystals: 36, plumes: 14 };
+
       this.snow = [];
-      for (let i = 0; i < 95; i++) {
+      for (let i = 0; i < counts.snow; i++) {
         this.snow.push({
           x: Math.random(),
           y: Math.random(),
@@ -34,7 +49,7 @@
 
       // Shimmering diamond ice crystals suspended inside the cryo vault
       this.crystals = [];
-      for (let i = 0; i < 36; i++) {
+      for (let i = 0; i < counts.crystals; i++) {
         this.crystals.push({
           x: Math.random(),
           y: Math.random(),
@@ -48,7 +63,7 @@
 
       // Soft ambient cryo-vapor haze clouds drifting across the chamber
       this.mistPlumes = [];
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < counts.plumes; i++) {
         this.mistPlumes.push({
           x: Math.random(),
           y: 0.25 + Math.random() * 0.72,

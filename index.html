@@ -117,13 +117,23 @@
       </div>
     </div>
 
-    <!-- TITLE SCREEN OVERLAY -->
+    <!-- TITLE / MAIN MENU OVERLAY -->
     <section id="screen-title" class="overlay overlay-title">
-      <div class="title-card">
+      <div class="title-card hud-corners">
+        <div class="menu-status-bar">
+          <span class="status-dot-live"></span>
+          <span>SYS ONLINE</span>
+          <span class="status-sep">//</span>
+          <span>5 VAULT BAYS</span>
+          <span class="status-sep">//</span>
+          <span>-196°C</span>
+        </div>
+
         <div class="title-emblem" aria-hidden="true">
-          <svg viewBox="0 0 80 80" width="64" height="64">
-            <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(165, 243, 252, 0.3)" stroke-width="1.5" stroke-dasharray="4 4" />
-            <circle cx="40" cy="40" r="24" fill="rgba(12, 30, 48, 0.6)" stroke="rgba(229, 184, 105, 0.7)" stroke-width="2" />
+          <svg viewBox="0 0 80 80" width="68" height="68">
+            <circle cx="40" cy="40" r="35" fill="none" stroke="rgba(103, 232, 249, 0.34)" stroke-width="1.4" stroke-dasharray="5 5" />
+            <circle cx="40" cy="40" r="26" fill="rgba(6, 20, 34, 0.72)" stroke="rgba(56, 232, 255, 0.75)" stroke-width="1.8" />
+            <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(229, 184, 105, 0.45)" stroke-width="1" />
             <g class="emblem-spin">
               <line x1="40" y1="40" x2="40" y2="12" stroke="#e5b869" stroke-width="2.2" stroke-linecap="round" />
               <circle cx="40" cy="11" r="4.5" fill="#67e8f9" stroke="#e0f2fe" stroke-width="1.2" />
@@ -135,54 +145,286 @@
             <circle cx="40" cy="40" r="4.5" fill="#fef3c7" />
           </svg>
         </div>
+
         <p class="eyebrow">CRYOGENIC VAULT TELEMETRY</p>
         <h1 class="game-title">CRYO <span>ANEMOMETER</span></h1>
         <p class="game-subtitle">
           Navigate five sub-zero storage vault bays, ride pressurized coolant vents, and bring every anemometer pylon online.
         </p>
 
-        <div class="title-actions">
-          <button id="btn-play" class="btn btn-primary" type="button">PLAY EXPEDITION</button>
-          <button id="btn-open-levels" class="btn btn-secondary" type="button">SELECT SECTOR</button>
-        </div>
+        <nav class="main-menu-nav" aria-label="Main Menu">
+          <button id="btn-play" class="btn btn-primary menu-btn menu-btn-hero" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">▶</span>
+            <span class="menu-btn-label">PLAY</span>
+            <span class="menu-btn-meta" id="menu-play-meta">START BAY 01</span>
+          </button>
 
-        <div class="title-controls-strip">
-          <div class="ctrl-chip"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
-          <div class="ctrl-chip"><kbd>W</kbd> / <kbd>Space</kbd><span>Jump</span></div>
-          <div class="ctrl-chip"><kbd>Shift</kbd><span>Cryo-Sail</span></div>
-          <div class="ctrl-chip"><kbd>S</kbd> / <kbd>↓</kbd><span>Anchor</span></div>
-          <div class="ctrl-chip"><kbd>E</kbd> / <kbd>X</kbd><span>Cryo-Pulse</span></div>
+          <button id="btn-open-levels" class="btn btn-secondary menu-btn" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">⊞</span>
+            <span class="menu-btn-label">LEVEL SELECTION</span>
+            <span class="menu-btn-meta" id="menu-levels-meta">0 / 5</span>
+          </button>
+
+          <button id="btn-open-instructions" class="btn btn-secondary menu-btn" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">?</span>
+            <span class="menu-btn-label">INSTRUCTIONS</span>
+            <span class="menu-btn-meta">GUIDE</span>
+          </button>
+
+          <button id="btn-open-settings" class="btn btn-secondary menu-btn" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">⚙</span>
+            <span class="menu-btn-label">SETTINGS</span>
+            <span class="menu-btn-meta">CONFIG</span>
+          </button>
+        </nav>
+
+        <div class="title-footer-hint">
+          <span>Use <kbd>Esc</kbd> to return &middot; <kbd>M</kbd> to toggle audio</span>
         </div>
       </div>
     </section>
 
-    <!-- LEVEL SELECT OVERLAY -->
+    <!-- LEVEL SELECTION OVERLAY -->
     <section id="screen-levels" class="overlay hidden">
-      <div class="modal-card modal-wide">
+      <div class="modal-card modal-wide hud-corners">
         <div class="modal-header">
           <div>
-            <p class="eyebrow">EXPEDITION SECTORS</p>
-            <h2 class="modal-title">Select Station</h2>
+            <p class="eyebrow">CRYOGENIC VAULT SECTORS</p>
+            <h2 class="modal-title">Level Selection</h2>
           </div>
-          <button id="btn-close-levels" class="icon-btn" type="button" aria-label="Back to Title">✕</button>
+          <button id="btn-close-levels" class="icon-btn" type="button" aria-label="Back to Main Menu">✕</button>
         </div>
         <div id="level-grid" class="level-grid"></div>
         <div class="modal-footer-row">
           <span id="total-progress-label" class="muted-stat">0 / 5 Sectors Complete</span>
-          <button id="btn-reset-progress" class="btn btn-ghost btn-sm" type="button">Reset Progress</button>
+          <button id="btn-levels-back" class="btn btn-ghost btn-sm" type="button">← MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTRUCTIONS OVERLAY -->
+    <section id="screen-instructions" class="overlay hidden">
+      <div class="modal-card modal-wide hud-corners">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">OPERATOR FIELD MANUAL</p>
+            <h2 class="modal-title">Instructions</h2>
+          </div>
+          <button id="btn-close-instructions" class="icon-btn" type="button" aria-label="Back to Main Menu">✕</button>
+        </div>
+
+        <div class="inst-tabs" role="tablist" aria-label="Instruction Sections">
+          <button type="button" class="inst-tab active" data-inst-tab="controls" role="tab" aria-selected="true">CONTROLS</button>
+          <button type="button" class="inst-tab" data-inst-tab="mechanics" role="tab" aria-selected="false">VAULT MECHANICS</button>
+          <button type="button" class="inst-tab" data-inst-tab="objective" role="tab" aria-selected="false">MISSION FLOW</button>
+        </div>
+
+        <div class="inst-panels">
+          <div class="inst-panel" data-inst-panel="controls">
+            <div class="inst-grid">
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd></div>
+                <div class="inst-name">Traverse Catwalks</div>
+                <p>Run across metallic platforms and adjust mid-air position inside pressurized airflow shafts.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>W</kbd> / <kbd>Space</kbd> / <kbd>↑</kbd></div>
+                <div class="inst-name">Jump &amp; Lift</div>
+                <p>Tap for short hops, hold for higher jumps. Holding Jump inside an updraft automatically catches lift.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>Shift</kbd> / <kbd>Z</kbd> / <kbd>K</kbd></div>
+                <div class="inst-name">Deploy Cryo-Sail</div>
+                <p>Expands your canopy to amplify coolant winds, glide safely, and soar up vertical ducts.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>S</kbd> / <kbd>↓</kbd></div>
+                <div class="inst-name">Anchor Spike</div>
+                <p>Drives into ice to resist strong headwinds and tucks mid-air for a fast controlled drop.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>E</kbd> / <kbd>X</kbd> / <kbd>F</kbd></div>
+                <div class="inst-name">Cryo-Pulse</div>
+                <p>Emits a frostburst that boosts upward, freezes mist bridges, flips valves, and supercharges pylons.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-keys"><kbd>Esc</kbd> &middot; <kbd>R</kbd> &middot; <kbd>M</kbd></div>
+                <div class="inst-name">System Shortcuts</div>
+                <p>Pause/back (<kbd>Esc</kbd>), instant bay restart (<kbd>R</kbd>), and toggle audio (<kbd>M</kbd>).</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="inst-panel hidden" data-inst-panel="mechanics">
+            <div class="inst-grid">
+              <div class="inst-card">
+                <div class="inst-badge cyan">AIRFLOW DUCTS</div>
+                <div class="inst-name">Pressurized Vents</div>
+                <p>Animated chevrons reveal exact wind direction. Amber zones alternate direction on a timer.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-badge teal">NITROGEN MIST</div>
+                <div class="inst-name">Cryo-Pulse Freezing</div>
+                <p>Use <kbd>E</kbd> near shimmering mist clouds to solidify them into temporary ice platforms.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-badge ice">CRYO-GLASS</div>
+                <div class="inst-name">Brittle Bridges</div>
+                <p>Cracked glass panes shatter shortly after stepping on them and regenerate automatically.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-badge amber">MANIFOLD VALVE</div>
+                <div class="inst-name">Redirect Updrafts</div>
+                <p>Touch or Cryo-Pulse a brass valve switch to invert or boost linked cooling shafts.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-badge violet">REACTOR VORTEX</div>
+                <div class="inst-name">Swirling Currents</div>
+                <p>Open your Cryo-Sail inside the Bay E5 cyclone to orbit smoothly toward upper islands.</p>
+              </div>
+              <div class="inst-card">
+                <div class="inst-badge danger">HAZARDS</div>
+                <div class="inst-name">Cryo-Spikes &amp; Abyss</div>
+                <p>Supercooled spikes or falling off reset you immediately at your last activated beacon.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="inst-panel hidden" data-inst-panel="objective">
+            <div class="mission-steps">
+              <div class="mission-step">
+                <span class="step-num">01</span>
+                <div>
+                  <div class="inst-name">Reach Every Anemometer Pylon</div>
+                  <p>Follow the glowing edge indicators to locate each uncalibrated relay tower inside the vault bay.</p>
+                </div>
+              </div>
+              <div class="mission-step">
+                <span class="step-num">02</span>
+                <div>
+                  <div class="inst-name">Calibrate With Wind Data</div>
+                  <p>Stay inside a pylon's ring until its circular gauge fills to 100%. Strong winds and <kbd>E</kbd> Cryo-Pulse speed it up.</p>
+                </div>
+              </div>
+              <div class="mission-step">
+                <span class="step-num">03</span>
+                <div>
+                  <div class="inst-name">Collect Optional Cryo Cores</div>
+                  <p>Each bay hides 3 golden Cryo Cores for bonus score and mastery tracking on your sector cards.</p>
+                </div>
+              </div>
+              <div class="mission-step">
+                <span class="step-num">04</span>
+                <div>
+                  <div class="inst-name">Exit Through the Vault Airlock</div>
+                  <p>Once all pylons lock online, the armored airlock illuminates cyan. Step inside to complete the sector.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer-row">
+          <span class="muted-stat">Touch controls auto-enable on mobile devices</span>
+          <button id="btn-instructions-back" class="btn btn-primary btn-sm" type="button">← BACK TO MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS OVERLAY -->
+    <section id="screen-settings" class="overlay hidden">
+      <div class="modal-card hud-corners">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">SYSTEM CONFIGURATION</p>
+            <h2 class="modal-title">Settings</h2>
+          </div>
+          <button id="btn-close-settings" class="icon-btn" type="button" aria-label="Close Settings">✕</button>
+        </div>
+
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Audio Output</div>
+              <div class="setting-desc">Synthesized wind ambiance &amp; vault foley</div>
+            </div>
+            <button id="toggle-audio" class="switch-btn" type="button" role="switch" aria-checked="true">
+              <span class="switch-thumb"></span>
+            </button>
+          </div>
+
+          <div class="setting-row setting-row-col">
+            <div class="setting-top-line">
+              <div class="setting-title">Master Volume</div>
+              <span id="setting-volume-value" class="setting-value-tag">85%</span>
+            </div>
+            <input id="range-volume" class="lab-slider" type="range" min="0" max="100" step="5" value="85" aria-label="Master Volume" />
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Ice Particles</div>
+              <div class="setting-desc">Ambient frost dust &amp; crystal density</div>
+            </div>
+            <div class="seg-control" id="seg-particles" role="group" aria-label="Ice particle density">
+              <button type="button" class="seg-btn" data-particles="low">LOW</button>
+              <button type="button" class="seg-btn active" data-particles="standard">STD</button>
+              <button type="button" class="seg-btn" data-particles="high">HIGH</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Camera Shake</div>
+              <div class="setting-desc">Subtle impact &amp; Cryo-Pulse feedback</div>
+            </div>
+            <button id="toggle-shake" class="switch-btn active" type="button" role="switch" aria-checked="true">
+              <span class="switch-thumb"></span>
+            </button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">HUD Key Hints</div>
+              <div class="setting-desc">Display compact controls legend while playing</div>
+            </div>
+            <button id="toggle-hints" class="switch-btn active" type="button" role="switch" aria-checked="true">
+              <span class="switch-thumb"></span>
+            </button>
+          </div>
+
+          <div class="setting-row setting-danger-row">
+            <div class="setting-info">
+              <div class="setting-title">Reset Expedition Data</div>
+              <div class="setting-desc">Clear saved best times and Cryo Cores</div>
+            </div>
+            <div id="reset-confirm-wrap" class="reset-wrap">
+              <button id="btn-reset-progress" class="btn btn-ghost btn-sm btn-danger-outline" type="button">RESET</button>
+              <div id="reset-confirm-actions" class="confirm-actions hidden">
+                <button id="btn-reset-confirm" class="btn btn-sm btn-danger" type="button">CONFIRM</button>
+                <button id="btn-reset-cancel" class="btn btn-ghost btn-sm" type="button">CANCEL</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer-row">
+          <span class="muted-stat">Auto-saved locally</span>
+          <button id="btn-settings-done" class="btn btn-primary btn-sm" type="button">DONE</button>
         </div>
       </div>
     </section>
 
     <!-- PAUSE OVERLAY -->
     <section id="screen-pause" class="overlay hidden">
-      <div class="modal-card">
+      <div class="modal-card hud-corners">
         <p class="eyebrow" id="pause-sector-label">SECTOR 01</p>
         <h2 class="modal-title">Telemetry Paused</h2>
         <div class="modal-actions-col">
           <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
           <button id="btn-pause-restart" class="btn btn-secondary" type="button">RESTART SECTOR</button>
-          <button id="btn-pause-levels" class="btn btn-secondary" type="button">SELECT SECTOR</button>
+          <button id="btn-pause-settings" class="btn btn-secondary" type="button">SETTINGS</button>
+          <button id="btn-pause-levels" class="btn btn-secondary" type="button">LEVEL SELECTION</button>
           <button id="btn-pause-title" class="btn btn-ghost" type="button">MAIN MENU</button>
         </div>
       </div>
