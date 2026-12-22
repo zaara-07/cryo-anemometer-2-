@@ -17,6 +17,13 @@
       this.windOscGain = null;
       this.tetherOsc = null;
       this.tetherGain = null;
+      this.rotorOsc = null;
+      this.rotorGain = null;
+      this.musicGain = null;
+      this.musicTimer = null;
+      this.musicStep = 0;
+      this.musicMood = "menu";
+      this.noiseBuffer = null;
       this.muted = false;
       this.volume = 0.85;
       this.initialized = false;
@@ -46,6 +53,7 @@
           lastOut = data[i];
           data[i] *= 2.4;
         }
+        this.noiseBuffer = noiseBuffer;
 
         const noiseSource = this.ctx.createBufferSource();
         noiseSource.buffer = noiseBuffer;
@@ -85,6 +93,22 @@
         this.tetherGain.connect(this.masterGain);
         this.tetherOsc.start();
 
+        // Continuous subtle mechanical cup-rotor whir hum
+        this.rotorOsc = this.ctx.createOscillator();
+        this.rotorOsc.type = "triangle";
+        this.rotorOsc.frequency.value = 95;
+        this.rotorGain = this.ctx.createGain();
+        this.rotorGain.gain.value = 0;
+        this.rotorOsc.connect(this.rotorGain);
+        this.rotorGain.connect(this.masterGain);
+        this.rotorOsc.start();
+
+        // Ambient frozen-lab background music bus
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = 0.28;
+        this.musicGain.connect(this.masterGain);
+        this._startMusicScheduler();
+
         this.initialized = true;
       } catch (_err) {
         this.initialized = false;
@@ -116,6 +140,102 @@
     toggleMute() {
       this.setMuted(!this.muted);
       return this.muted;
+    }
+
+    _startMusicScheduler() {
+      if (this.musicTimer) return;
+      // Serene arctic minor-9th chord progressions
+      const progressions = [
+        [220.0, 261.63, 329.63, 392.0, 493.88], // Am9
+        [174.61, 220.0, 261.63, 329.63, 392.0], // Fmaj9
+        [196.0, 246.94, 293.66, 392.0, 440.0],  // G6
+        [164.81, 196.0, 246.94, 329.63, 392.0]  // Em7
+      ];
+      const tick = () => {
+        if (!this.initialized || !this.ctx || this.muted || this.ctx.state !== "running") return;
+        if (this.musicMood === "paused") return;
+
+        const bar = Math.floor(this.musicStep / 4) % progressions.length;
+        const beat = this.musicStep % 4;
+        const chord = progressions[bar];
+        const now = this.ctx.currentTime;
+
+        // Warm soft cryo-pad chord swell at the start of every bar
+        if (beat === 0) {
+          const padVol = this.musicMood === "menu" ? 0.045 : this.musicMood === "victory" ? 0.07 : 0.055;
+          for (let i = 0; i < 3; i++) {
+            const osc = this.ctx.createOscillator();
+            const flt = this.ctx.createBiquadFilter();
+            const g = this.ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(chord[i] * (i === 0 ? 0.5 : 1), now);
+            flt.type = "lowpass";
+            flt.frequency.value = 620;
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(padVol, now + 0.65);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 3.9);
+            osc.connect(flt);
+            flt.connect(g);
+            g.connect(this.musicGain);
+            osc.start(now);
+            osc.stop(now + 4.0);
+          }
+        }
+
+        // Delicate crystalline arpeggio pluck on alternating beats
+        const arpChance = this.musicMood === "play" || this.musicMood === "reactor" ? 1 : 0.65;
+        if (Math.random() < arpChance) {
+          const noteIdx = (this.musicStep + bar) % chord.length;
+          const mult = this.musicMood === "victory" || this.musicMood === "reactor" ? 2 : 1;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(chord[noteIdx] * mult, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(this.musicMood === "menu" ? 0.035 : 0.048, now + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
+          osc.connect(g);
+          g.connect(this.musicGain);
+          osc.start(now);
+          osc.stop(now + 0.95);
+        }
+
+        this.musicStep = (this.musicStep + 1) % 64;
+      };
+      this.musicTimer = setInterval(tick, 980);
+    }
+
+    setMusicMood(mood) {
+      this.musicMood = mood || "play";
+    }
+
+    updateRotorWhir(rpmNorm, isDragging) {
+      if (!this.initialized || !this.ctx || !this.rotorGain || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      const n = Math.max(0, Math.min(1.5, rpmNorm));
+      const targetFreq = 86 + n * 165 + (isDragging ? 52 : 0);
+      const targetVol = isDragging ? 0.055 : n > 0.35 ? (n - 0.35) * 0.026 : 0;
+      this.rotorOsc.frequency.setTargetAtTime(targetFreq, now, 0.07);
+      this.rotorGain.gain.setTargetAtTime(targetVol, now, 0.08);
+    }
+
+    playValveSteam(duration = 0.24) {
+      if (!this.initialized || !this.ctx || this.muted || !this.noiseBuffer || this.ctx.state !== "running") return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = "highpass";
+      flt.frequency.setValueAtTime(1650, now);
+      flt.frequency.exponentialRampToValueAtTime(680, now + duration);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(this.masterGain);
+      src.start(now, Math.random() * 1.1, duration + 0.02);
     }
 
     updateWind(windSpeedNorm, sailActive, tetherProgress) {
@@ -201,6 +321,7 @@
     playSwitch() {
       this._playTone(340, 0.12, "square", 0.07, 510);
       this._playTone(680, 0.16, "triangle", 0.09, 680, 0.04);
+      this.playValveSteam(0.22);
     }
 
     playRotorTick(norm = 0.5) {
@@ -212,6 +333,7 @@
       const f = 190 + Math.max(0, Math.min(1, norm)) * 220;
       this._playTone(f, 0.07, "sine", 0.07, f * 0.92);
       this._playTone(f * 2, 0.05, "triangle", 0.035);
+      this.playValveSteam(0.12);
     }
 
     playAlignedChime() {
@@ -226,9 +348,11 @@
       );
     }
 
-    playEmpWarning() {
-      this._playTone(880, 0.12, "sawtooth", 0.045, 620);
-      this._playTone(620, 0.12, "square", 0.03, 880, 0.12);
+    playEmpWarning(urgent = false) {
+      const base = urgent ? 1040 : 820;
+      this._playTone(base, 0.1, "sawtooth", urgent ? 0.06 : 0.045, base * 0.72);
+      this._playTone(base * 0.72, 0.11, "square", urgent ? 0.045 : 0.03, base * 1.04, 0.09);
+      this._playTone(130, 0.18, "sine", 0.07, 72);
     }
 
     playEmpPulse() {
@@ -265,6 +389,7 @@
     playValveAutoReverse() {
       this._playTone(460, 0.14, "sine", 0.08, 280);
       this._playTone(300, 0.16, "triangle", 0.07, 520, 0.08);
+      this.playValveSteam(0.28);
     }
 
     playPressureSurge() {

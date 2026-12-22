@@ -207,6 +207,7 @@
 
       if (enterPlay) {
         this.state = Cryo.Config.STATE.PLAYING;
+        Cryo.Audio.setMusicMood(this.levelState.reactor ? "reactor" : "play");
         Cryo.UI.showScreen(this.state);
         if (this.levelState.level.isTutorial) {
           Cryo.UI.showToast(
@@ -265,6 +266,8 @@
     goToTitle() {
       Cryo.UI.updateMenuMeta(this.save);
       this.state = Cryo.Config.STATE.TITLE;
+      Cryo.Audio.setMusicMood("menu");
+      Cryo.Audio.updateRotorWhir(0, false);
       Cryo.UI.showScreen(this.state);
     }
 
@@ -272,6 +275,8 @@
       const S = Cryo.Config.STATE;
       if (this.state === S.PLAYING) {
         this.state = S.PAUSED;
+        Cryo.Audio.setMusicMood("paused");
+        Cryo.Audio.updateRotorWhir(0, false);
         Cryo.UI.showScreen(this.state);
         Cryo.Audio.updateWind(0.12, false, 0);
       } else if (this.state === S.PAUSED) {
@@ -282,6 +287,7 @@
     resume() {
       if (this.state === Cryo.Config.STATE.PAUSED) {
         this.state = Cryo.Config.STATE.PLAYING;
+        Cryo.Audio.setMusicMood(this.levelState.reactor ? "reactor" : "play");
         Cryo.UI.showScreen(this.state);
         Cryo.Controls.clearAll();
       }
@@ -398,6 +404,11 @@
 
       Cryo.UI.showVictory({ totalTime, totalCores, maxCores, peakRpm, totalScore });
       this.state = Cryo.Config.STATE.VICTORY;
+      Cryo.Audio.setMusicMood("victory");
+      Cryo.Particles.spawnVictoryShower(
+        this.camera.x + this.renderer.width * 0.5,
+        this.camera.y + this.renderer.height * 0.45
+      );
       Cryo.UI.showScreen(this.state);
     }
 
@@ -654,8 +665,8 @@
         emp.phase = "warning";
         emp.warnTick -= dt;
         if (emp.warnTick <= 0) {
-          emp.warnTick = emp.countdown < 1.2 ? 0.38 : 0.72;
-          Cryo.Audio.playEmpWarning();
+          emp.warnTick = emp.countdown < 1.2 ? 0.36 : 0.72;
+          Cryo.Audio.playEmpWarning(emp.countdown < 1.2);
         }
       } else {
         // Trigger EMP strike!
@@ -1343,9 +1354,11 @@
         }
       }
 
-      // Update dynamic wind audio bed
+      // Update dynamic wind audio bed & continuous rotor whir hum
       const windNorm = Cryo.Physics.clamp(this.player.windMs / 24, 0, 1.5);
       Cryo.Audio.updateWind(windNorm, this.player.sailOpen, maxTether);
+      const isDraggingRotor = !!(this._dragTarget && this._dragTarget.type === "relay");
+      Cryo.Audio.updateRotorWhir(Cryo.Physics.clamp(this.player.rpm / 220, 0, 1.4), isDraggingRotor);
 
       // Extraction gate completion check
       const g = this.levelState.gate;
@@ -1439,7 +1452,13 @@
       persistSave(this.save);
 
       Cryo.Audio.playLevelComplete();
+      Cryo.Audio.setMusicMood("victory");
+      Cryo.Audio.updateRotorWhir(0, false);
       Cryo.Audio.updateWind(0.15, false, 0);
+      Cryo.Particles.spawnVictoryShower(
+        this.player.x + this.player.w * 0.5,
+        this.player.y - 40
+      );
 
       Cryo.UI.showLevelComplete(
         lvl,

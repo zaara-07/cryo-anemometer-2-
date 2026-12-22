@@ -194,7 +194,7 @@ body {
   width: 100%;
   border-radius: 99px;
   background: linear-gradient(90deg, #38bdf8, #67e8f9, #a5f3fc);
-  transition: width 80ms linear;
+  transition: width 140ms cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: 0 0 8px rgba(103, 232, 249, 0.65);
 }
 
@@ -369,17 +369,17 @@ body {
   height: 100%;
   width: 0%;
   border-radius: 99px;
-  background: #38bdf8;
-  transition: width 90ms linear, background 150ms ease;
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+  transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, box-shadow 200ms ease;
 }
 
 .tg-fill.warn {
-  background: #fbbf24;
+  background: linear-gradient(90deg, #f59e0b, #fde68a);
 }
 
 .tg-fill.ok {
-  background: #2dd4bf;
-  box-shadow: 0 0 8px rgba(45, 212, 191, 0.7);
+  background: linear-gradient(90deg, #14b8a6, #5eead4);
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.78);
 }
 
 .tg-target-mark {
@@ -1652,6 +1652,15 @@ kbd {
 
 .victory-eyebrow {
   color: var(--aurora-green);
+  animation: livePulse 1.8s ease-in-out infinite;
+}
+
+#screen-victory .modal-card,
+#screen-level-complete .modal-card {
+  box-shadow:
+    0 24px 64px rgba(1, 14, 24, 0.72),
+    0 0 42px rgba(45, 212, 191, 0.22),
+    inset 0 1px 0 rgba(204, 251, 241, 0.2);
 }
 
 .game-title {

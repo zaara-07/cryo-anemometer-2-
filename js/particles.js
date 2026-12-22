@@ -135,6 +135,7 @@
       const baseAngle = opts.baseAngle !== undefined ? opts.baseAngle : 0;
 
       for (let i = 0; i < count; i++) {
+        if (this.bursts.length >= 220) break;
         const ang = baseAngle + (Math.random() - 0.5) * spread;
         const spd = minSpeed + Math.random() * (maxSpeed - minSpeed);
         this.bursts.push({
@@ -151,7 +152,32 @@
       }
     }
 
+    spawnVictoryShower(cx, cy) {
+      const palette = ["#5eead4", "#67e8f9", "#fde68a", "#e9d5ff", "#ffffff"];
+      for (let i = 0; i < 48; i++) {
+        if (this.bursts.length >= 220) break;
+        const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.1;
+        const spd = 120 + Math.random() * 320;
+        this.bursts.push({
+          x: cx + (Math.random() - 0.5) * 280,
+          y: cy + (Math.random() - 0.5) * 90,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          size: 2.8 + Math.random() * 3.8,
+          life: 0.9 + Math.random() * 0.75,
+          maxLife: 1.65,
+          color: palette[i % palette.length],
+          gravity: 190
+        });
+      }
+      this.spawnRing(cx, cy, 220, "#5eead4", 0.72, 4.5);
+      this.spawnRing(cx, cy, 145, "#fde68a", 0.54, 3);
+    }
+
     spawnRing(x, y, maxRadius, color, duration = 0.42, lineWidth = 3.5) {
+      if (this.rings.length >= 28) {
+        this.rings.shift();
+      }
       this.rings.push({
         x,
         y,
