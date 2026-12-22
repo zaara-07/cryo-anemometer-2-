@@ -668,9 +668,9 @@
         }
       }
 
-      // Live rotor/valve interaction telemetry pill
+      // Live rotor/valve interaction telemetry pill (hide cleanly when Balanced Banner shows)
       if (this.els.interPill) {
-        if (interaction && interaction.timer > 0) {
+        if (interaction && interaction.timer > 0 && !levelState.allTargetsAnnounced) {
           this.els.interLabel.textContent = interaction.label;
           this.els.interAngle.textContent = interaction.angleText;
           this.els.interStatus.textContent = interaction.status;

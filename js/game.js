@@ -558,6 +558,7 @@
     }
 
     _notifyEmpBlocked(type, obj) {
+      if ((obj.empShake || 0) > 0.12) return;
       const label = type === "rotor" ? `ROTOR ${obj.label}` : obj.label;
       obj.empShake = 0.4;
       obj.feedbackTimer = 1.0;
@@ -1119,6 +1120,7 @@
       this.player.grounded = false;
       this.player.standingMover = null;
       this.player.pulseCooldown = 0;
+      this.player.invulnTimer = 0.65;
       Cryo.Particles.resetForLevel(this.levelState, this.player);
 
       // Restore brittle ice so player is never soft-locked

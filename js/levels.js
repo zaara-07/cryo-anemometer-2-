@@ -678,7 +678,7 @@
       ],
       movers: [],
       hazards: [
-        { x: 410, y: 638, w: 58, h: 22, dir: "up" },
+        { x: 350, y: 638, w: 50, h: 22, dir: "up" },
         { x: 1665, y: 558, w: 68, h: 22, dir: "up" }
       ],
       // Directed multi-tower coupling graph: one rotor affects multiple towers!
