@@ -166,6 +166,7 @@
       width: 2940,
       height: 960,
       parTime: 56,
+      timeLimit: 150,
       baseWind: { x: -75, y: 0 },
       spawn: { x: 95, y: 610 },
       platforms: [
@@ -246,6 +247,7 @@
       width: 2100,
       height: 1520,
       parTime: 66,
+      timeLimit: 175,
       baseWind: { x: 20, y: -15 },
       spawn: { x: 180, y: 1310 },
       platforms: [
@@ -347,6 +349,7 @@
       width: 3260,
       height: 1060,
       parTime: 74,
+      timeLimit: 195,
       baseWind: { x: 50, y: 0 },
       spawn: { x: 100, y: 660 },
       platforms: [
@@ -431,6 +434,7 @@
       width: 3120,
       height: 1420,
       parTime: 88,
+      timeLimit: 215,
       baseWind: { x: 35, y: -10 },
       spawn: { x: 120, y: 1120 },
       platforms: [
@@ -538,6 +542,7 @@
       width: 3680,
       height: 1560,
       parTime: 118,
+      timeLimit: 265,
       baseWind: { x: 40, y: -12 },
       spawn: { x: 110, y: 1220 },
       platforms: [

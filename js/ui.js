@@ -42,6 +42,7 @@
         screenSettings: byId("screen-settings"),
         screenPause: byId("screen-pause"),
         screenComplete: byId("screen-level-complete"),
+        screenFailure: byId("screen-failure"),
         screenVictory: byId("screen-victory"),
 
         menuPlayMeta: byId("menu-play-meta"),
@@ -52,6 +53,7 @@
         rpm: byId("hud-rpm"),
         pulseFill: byId("hud-pulse-fill"),
         pulseLabel: byId("hud-pulse-label"),
+        hullPips: byId("hud-hull-pips"),
 
         levelBadge: byId("hud-level-badge"),
         levelName: byId("hud-level-name"),
@@ -59,6 +61,7 @@
         corePips: byId("hud-core-pips"),
         towerGauges: byId("hud-tower-gauges"),
         timer: byId("hud-timer"),
+        timeLimit: byId("hud-time-limit"),
         modeDot: byId("hud-mode-dot"),
         modeText: byId("hud-mode-text"),
         empPill: byId("hud-emp-status"),
@@ -110,6 +113,13 @@
         completeScore: byId("complete-score"),
         completeNewBest: byId("complete-new-best"),
         completeNextBtn: byId("btn-complete-next"),
+
+        failReason: byId("fail-reason-badge"),
+        failDesc: byId("fail-description"),
+        failTowers: byId("fail-towers"),
+        failTime: byId("fail-time"),
+        failEmp: byId("fail-emp"),
+        failHits: byId("fail-hits"),
 
         victoryTime: byId("victory-time"),
         victoryCores: byId("victory-cores"),
@@ -189,6 +199,10 @@
       byId("btn-banner-restart").addEventListener("click", () => callbacks.onRestartLevel());
       byId("btn-banner-next").addEventListener("click", () => callbacks.onNextLevel());
       byId("btn-complete-levels").addEventListener("click", () => callbacks.onOpenLevels());
+
+      byId("btn-fail-menu").addEventListener("click", () => callbacks.onBackToTitle());
+      byId("btn-fail-levels").addEventListener("click", () => callbacks.onOpenLevels());
+      byId("btn-fail-restart").addEventListener("click", () => callbacks.onRestartLevel());
 
       byId("btn-mute").addEventListener("click", () => callbacks.onToggleMute());
       byId("btn-restart").addEventListener("click", () => callbacks.onRestartLevel());
@@ -347,6 +361,7 @@
       this.els.screenSettings.classList.toggle("hidden", state !== S.SETTINGS);
       this.els.screenPause.classList.toggle("hidden", state !== S.PAUSED);
       this.els.screenComplete.classList.toggle("hidden", state !== S.LEVEL_COMPLETE);
+      this.els.screenFailure.classList.toggle("hidden", state !== S.FAILURE);
       this.els.screenVictory.classList.toggle("hidden", state !== S.VICTORY);
 
       const showHud = state === S.PLAYING || state === S.PAUSED;
@@ -500,6 +515,30 @@
       this.els.levelName.textContent = levelState.level.name;
       this.els.pauseSector.textContent = `${levelState.level.code} — ${levelState.level.name}`;
 
+      // Rebuild hull integrity pips (3 cells)
+      if (this.els.hullPips) {
+        this.els.hullPips.innerHTML = "";
+        for (let i = 0; i < 3; i++) {
+          const cell = document.createElement("span");
+          cell.className = "hull-cell active";
+          this.els.hullPips.appendChild(cell);
+        }
+      }
+
+      // Show sector stability time limit if configured
+      if (this.els.timeLimit) {
+        const lim = levelState.level.timeLimit;
+        if (lim) {
+          this.els.timeLimit.classList.remove("hidden");
+          const mm = String(Math.floor(lim / 60)).padStart(2, "0");
+          const ss = String(Math.floor(lim % 60)).padStart(2, "0");
+          this.els.timeLimit.textContent = `/ ${mm}:${ss}`;
+          this.els.timeLimit.classList.remove("warn");
+        } else {
+          this.els.timeLimit.classList.add("hidden");
+        }
+      }
+
       // Rebuild relay pips
       this.els.relayPips.innerHTML = "";
       for (let i = 0; i < levelState.relays.length; i++) {
@@ -559,10 +598,26 @@
       }
     }
 
-    updateHud(levelState, player, elapsedTime, interaction) {
+    updateHud(levelState, player, elapsedTime, interaction, hull = 3) {
       this.els.windSpeed.textContent = player.windMs.toFixed(1);
       this.els.rpm.textContent = Math.round(player.rpm).toString();
       this.els.timer.textContent = formatTime(elapsedTime);
+
+      // Update hull integrity cells
+      if (this.els.hullPips) {
+        const cells = this.els.hullPips.children;
+        for (let i = 0; i < cells.length; i++) {
+          const active = i < hull;
+          cells[i].classList.toggle("active", active && hull > 1);
+          cells[i].classList.toggle("danger", active && hull === 1);
+        }
+      }
+
+      // Warn on approaching stability timer limit
+      if (this.els.timeLimit && levelState.level.timeLimit) {
+        const rem = levelState.level.timeLimit - elapsedTime;
+        this.els.timeLimit.classList.toggle("warn", rem <= 25);
+      }
 
       // Live EMP pulse countdown / lock indicator pill
       if (this.els.empPill && levelState.emp) {
@@ -811,6 +866,15 @@
       this.els.victoryCores.textContent = `${summary.totalCores} / ${summary.maxCores}`;
       this.els.victoryRpm.textContent = Math.round(summary.peakRpm).toString();
       this.els.victoryScore.textContent = summary.totalScore.toLocaleString();
+    }
+
+    showFailure(info) {
+      this.els.failReason.textContent = info.reason;
+      this.els.failDesc.textContent = info.description;
+      this.els.failTowers.textContent = `${info.towersBalanced} / ${info.totalTowers}`;
+      this.els.failTime.textContent = formatTime(info.time);
+      this.els.failEmp.textContent = String(info.empLocks);
+      this.els.failHits.textContent = String(info.hazardHits);
     }
   }
 

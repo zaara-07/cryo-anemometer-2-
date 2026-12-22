@@ -34,6 +34,10 @@
             </div>
             <span id="hud-pulse-label" class="pulse-label">PULSE</span>
           </div>
+          <div class="hull-row" title="Probe Cryo-Integrity (3 Cells)">
+            <span class="hull-label">HULL</span>
+            <div id="hud-hull-pips" class="hull-pips"></div>
+          </div>
         </div>
       </div>
 
@@ -55,8 +59,9 @@
               <div id="hud-core-pips" class="pip-row"></div>
             </div>
             <div class="divider-v"></div>
-            <div class="timer-group" title="Sector elapsed time">
+            <div class="timer-group" title="Sector timer / stability limit">
               <span id="hud-timer" class="hud-timer">00:00.0</span>
+              <span id="hud-time-limit" class="hud-time-limit hidden">/ 02:20</span>
             </div>
           </div>
         </div>
@@ -548,7 +553,43 @@
       </div>
     </section>
 
-    <!-- GRAND VICTORY OVERLAY (after Level 5) -->
+    <!-- FAILURE / SYSTEM BREACH OVERLAY -->
+    <section id="screen-failure" class="overlay hidden">
+      <div class="modal-card modal-failure hud-corners">
+        <p class="eyebrow failure-eyebrow" id="fail-reason-badge">HULL BREACHED</p>
+        <h2 class="modal-title">Calibration Failed</h2>
+        <p class="game-subtitle" id="fail-description">
+          Probe cryo-integrity reached zero before all vault towers were balanced.
+        </p>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label">TOWERS BALANCED</span>
+            <span class="stat-value" id="fail-towers">0 / 3</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">TIME ELAPSED</span>
+            <span class="stat-value" id="fail-time">00:00.0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">EMP LOCKS</span>
+            <span class="stat-value" id="fail-emp">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">HAZARD HITS</span>
+            <span class="stat-value" id="fail-hits">0</span>
+          </div>
+        </div>
+
+        <div class="modal-actions-row modal-actions-wrap">
+          <button id="btn-fail-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+          <button id="btn-fail-levels" class="btn btn-secondary" type="button">LEVEL SELECT</button>
+          <button id="btn-fail-restart" class="btn btn-primary btn-fail-cta" type="button">INSTANT RESTART (R)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GRAND VICTORY OVERLAY (after final bay) -->
     <section id="screen-victory" class="overlay hidden">
       <div class="modal-card modal-wide">
         <p class="eyebrow victory-eyebrow">ALL SIX VAULT BAYS CALIBRATED</p>

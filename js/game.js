@@ -175,6 +175,10 @@
       this.player = this._createPlayer(this.levelState.level.spawn);
       this.elapsedTime = 0;
       this.penaltyPoints = 0;
+      this.hull = 3;
+      this.maxHull = 3;
+      this.empLockCount = 0;
+      this.hazardHitCount = 0;
       this.hitStopTimer = 0;
       this.shakeMag = 0;
       this.respawnLockTimer = 0;
@@ -602,6 +606,7 @@
             this._dragTarget = null;
           }
           emp.activeTarget = ref;
+          this.empLockCount = (this.empLockCount || 0) + 1;
 
           const hx = target.x;
           const hy = ref.type === "rotor" ? target.y - 74 : target.y - 52;
@@ -1043,6 +1048,39 @@
       if (reason === "spikes") {
         Cryo.UI.showToast("ICE IMPACT — RESTORED AT CHECKPOINT", 1600);
       }
+      this._damageHull(1, reason === "fall" ? "crevasse" : "spikes");
+    }
+
+    _damageHull(amount, cause) {
+      if (this.levelState.level.isTutorial) return;
+      this.hazardHitCount = (this.hazardHitCount || 0) + 1;
+      this.hull = Math.max(0, (this.hull !== undefined ? this.hull : 3) - amount);
+      if (this.hull <= 0) {
+        const desc =
+          cause === "frost"
+            ? "Critical frost fracture impacts breached probe cryo-integrity before all towers were balanced."
+            : "Probe cryo-integrity dropped to zero before all vault towers reached target speed.";
+        this._triggerFailure("HULL BREACHED", desc);
+      }
+    }
+
+    _triggerFailure(reason, description) {
+      if (this.state !== Cryo.Config.STATE.PLAYING) return;
+      Cryo.Audio.playFailure();
+      Cryo.Audio.updateWind(0.08, false, 0);
+      Cryo.Controls.clearAll();
+      const balanced = this.levelState.relays.filter((r) => r.atTarget || r.completed).length;
+      Cryo.UI.showFailure({
+        reason,
+        description,
+        towersBalanced: balanced,
+        totalTowers: this.levelState.relays.length,
+        time: this.elapsedTime,
+        empLocks: this.empLockCount || 0,
+        hazardHits: this.hazardHitCount || 0
+      });
+      this.state = Cryo.Config.STATE.FAILURE;
+      Cryo.UI.showScreen(this.state);
     }
 
     _updateEntities(dt) {
@@ -1281,7 +1319,13 @@
           this.backFromModal();
         }
       }
-      if (sys.restart && this.state === Cryo.Config.STATE.PLAYING) {
+      if (
+        sys.restart &&
+        (this.state === Cryo.Config.STATE.PLAYING ||
+          this.state === Cryo.Config.STATE.PAUSED ||
+          this.state === Cryo.Config.STATE.FAILURE ||
+          this.state === Cryo.Config.STATE.LEVEL_COMPLETE)
+      ) {
         this.restartLevel();
         return;
       }
@@ -1305,6 +1349,19 @@
 
       this.respawnLockTimer = Math.max(0, this.respawnLockTimer - dt);
       this.elapsedTime += dt;
+
+      // Failure condition: Vault stability time limit expired before balancing all towers
+      if (
+        this.levelState.level.timeLimit &&
+        !this.levelState.allTargetsAnnounced &&
+        this.elapsedTime >= this.levelState.level.timeLimit
+      ) {
+        this._triggerFailure(
+          "THERMAL COLLAPSE",
+          "Vault stability timer expired before all tower gauges reached their required target speed."
+        );
+        return;
+      }
 
       Cryo.Controls.sampleStep();
       Cryo.Physics.updateMovingPlatforms(this.levelState, this.worldTime);
@@ -1404,7 +1461,11 @@
             gravity: 280,
             life: 0.48
           });
-          Cryo.UI.showToast("FROST FRACTURE HIT — +5.0s / -150 PTS", 2200);
+          Cryo.UI.showToast(
+            `FROST FRACTURE HIT — -1 HULL / +5.0s / -150 PTS`,
+            2300
+          );
+          this._damageHull(1, "frost");
         },
         onHazard: (reason) => {
           this._respawnAtCheckpoint(reason);
@@ -1416,7 +1477,7 @@
       this._updateEntities(dt);
       Cryo.Particles.update(dt, this.worldTime, this.levelState, this.player);
       this._updateCamera(dt);
-      Cryo.UI.updateHud(this.levelState, this.player, this.elapsedTime, this.activeInteraction);
+      Cryo.UI.updateHud(this.levelState, this.player, this.elapsedTime, this.activeInteraction, this.hull);
       Cryo.UI.updateRotorCoach(
         this.levelState,
         this.player,

@@ -250,6 +250,13 @@
       this._playTone(620, 0.08, "triangle", 0.04, 740);
     }
 
+    playFailure() {
+      const notes = [330, 261.63, 196, 130.81];
+      notes.forEach((n, idx) =>
+        this._playTone(n, 0.36, "sawtooth", 0.09, n * 0.88, idx * 0.09)
+      );
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

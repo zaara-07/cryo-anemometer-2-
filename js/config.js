@@ -19,6 +19,7 @@
       PLAYING: "playing",
       PAUSED: "paused",
       LEVEL_COMPLETE: "level_complete",
+      FAILURE: "failure",
       VICTORY: "victory"
     },
 

@@ -210,6 +210,84 @@ body {
   color: var(--ice-cyan);
 }
 
+.hull-row {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hull-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--brass);
+}
+
+.hull-pips {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+
+.hull-cell {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(148, 224, 245, 0.25);
+  transition: background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.hull-cell.active {
+  background: linear-gradient(90deg, #2dd4bf, #67e8f9);
+  border-color: #ccfbf1;
+  box-shadow: 0 0 7px rgba(94, 234, 212, 0.7);
+}
+
+.hull-cell.danger {
+  background: #fb7185;
+  border-color: #ffe4e6;
+  box-shadow: 0 0 9px rgba(251, 113, 133, 0.85);
+}
+
+.hud-time-limit {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.hud-time-limit.warn {
+  color: #fb7185;
+  animation: livePulse 0.8s ease-in-out infinite;
+}
+
+/* Failure Screen */
+.modal-failure {
+  border-color: rgba(251, 113, 133, 0.55);
+  box-shadow:
+    0 24px 64px rgba(18, 4, 10, 0.78),
+    0 0 38px rgba(251, 113, 133, 0.18),
+    inset 0 1px 0 rgba(255, 228, 230, 0.12);
+}
+
+.failure-eyebrow {
+  color: #fb7185;
+}
+
+.btn-fail-cta {
+  background: linear-gradient(135deg, #fb7185, #e11d48);
+  color: #fff1f2;
+  box-shadow: 0 8px 24px rgba(225, 29, 72, 0.35);
+}
+
+.btn-fail-cta:hover {
+  background: linear-gradient(135deg, #fda4af, #f43f5e);
+  box-shadow: 0 10px 28px rgba(251, 113, 133, 0.45);
+}
+
 /* Top-center Sector Status + Individual Tower Wind-Speed Gauges */
 .hud-center-stack {
   grid-column: 2;
