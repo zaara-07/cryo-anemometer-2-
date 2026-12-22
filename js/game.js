@@ -144,6 +144,7 @@
         anchorActive: false,
         pulseCooldown: 0,
         pulseFlash: 0,
+        invulnTimer: 0,
         squashX: 1,
         squashY: 1,
         walkPhase: 0,
@@ -173,6 +174,7 @@
       this.levelState = Cryo.Levels.createRuntimeState(this.currentLevelIndex);
       this.player = this._createPlayer(this.levelState.level.spawn);
       this.elapsedTime = 0;
+      this.penaltyPoints = 0;
       this.hitStopTimer = 0;
       this.shakeMag = 0;
       this.respawnLockTimer = 0;
@@ -1034,6 +1036,8 @@
       this.levelState.brittles.forEach((b) => {
         b.state = "intact";
         b.timer = 0;
+        b.hazardPhase = "safe";
+        b.hazardProgress = 0;
       });
 
       if (reason === "spikes") {
@@ -1214,7 +1218,7 @@
       const lvl = this.levelState.level;
       const coresCollected = this.levelState.cores.filter((c) => c.collected).length;
       const timeBonus = Math.max(0, Math.round((lvl.parTime * 1.9 - this.elapsedTime) * 18));
-      const score = 1000 + coresCollected * 450 + timeBonus + Math.min(500, this.player.peakRpm);
+      const score = Math.max(0, 1000 + coresCollected * 450 + timeBonus + Math.min(500, this.player.peakRpm) - (this.penaltyPoints || 0));
 
       const prev = this.save.levels[lvl.id];
       const isNewBest = !prev || score > (prev.bestScore || 0);
@@ -1308,6 +1312,23 @@
         this.levelState,
         dt,
         {
+          onBrittleWarn: (b) => {
+            const dist = Math.hypot(
+              b.x + b.w * 0.5 - (this.player.x + this.player.w * 0.5),
+              b.y - (this.player.y + this.player.h * 0.5)
+            );
+            if (dist < 460) {
+              Cryo.Audio.playFrostWarn();
+              Cryo.Particles.spawnBurst(b.x + b.w * 0.5, b.y, 4, {
+                color: "#fde68a",
+                minSpeed: 24,
+                maxSpeed: 75,
+                size: 2.2,
+                life: 0.3,
+                gravity: 60
+              });
+            }
+          },
           onBrittleBreak: (b) => {
             Cryo.Audio.playCrack();
             Cryo.Particles.spawnBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, 14, {
@@ -1350,6 +1371,40 @@
         onBrittleCrack: () => {
           Cryo.Audio.playCrack();
           this.shakeMag = Math.max(this.shakeMag, 2);
+        },
+        onFrostHazard: (b) => {
+          // Unsafe interaction penalty — knockback + score/time penalty + brief shield (stays playable!)
+          const px = this.player.x + this.player.w * 0.5;
+          const bx = b.x + b.w * 0.5;
+          const pushDir = px < bx ? -1 : 1;
+          this.player.vx = pushDir * 240;
+          this.player.vy = -340;
+          this.player.grounded = false;
+          this.player.standingMover = null;
+          this.player.invulnTimer = 1.15;
+          this.player.squashX = 1.25;
+          this.player.squashY = 0.78;
+          this.elapsedTime += 5.0;
+          this.penaltyPoints = (this.penaltyPoints || 0) + 150;
+          this.shakeMag = Math.max(this.shakeMag, 8.5);
+          this.hitStopTimer = 0.04;
+
+          // Shatter fracture immediately so player isn't trapped on spikes
+          b.state = "broken";
+          b.timer = Cryo.Config.BRITTLE.RESPAWN_TIME;
+          b.hazardPhase = "safe";
+          b.hazardProgress = 0;
+
+          Cryo.Audio.playFrostHazard();
+          Cryo.Particles.spawnRing(px, this.player.y + this.player.h * 0.5, 86, "#fb7185", 0.42, 4);
+          Cryo.Particles.spawnBurst(b.x + b.w * 0.5, b.y, 18, {
+            color: "#fda4af",
+            minSpeed: 65,
+            maxSpeed: 230,
+            gravity: 280,
+            life: 0.48
+          });
+          Cryo.UI.showToast("FROST FRACTURE HIT — +5.0s / -150 PTS", 2200);
         },
         onHazard: (reason) => {
           this._respawnAtCheckpoint(reason);

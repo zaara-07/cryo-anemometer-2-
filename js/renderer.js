@@ -1024,32 +1024,79 @@
           ctx.restore();
           continue;
         }
-        const jitter = b.state === "shaking" ? (Math.random() - 0.5) * 4.5 : 0;
+        const jitter =
+          b.state === "shaking" || b.hazardPhase === "warning"
+            ? (Math.random() - 0.5) * (b.state === "shaking" ? 4.5 : 2.6)
+            : b.hazardPhase === "danger"
+              ? (Math.random() - 0.5) * 1.8
+              : 0;
         ctx.translate(jitter, b.state === "shaking" ? (Math.random() - 0.5) * 2.5 : 0);
 
-        ctx.fillStyle = b.state === "shaking"
-          ? "rgba(254, 240, 138, 0.88)"
-          : b.isMoving
-            ? "rgba(125, 224, 250, 0.82)"
-            : "rgba(103, 224, 249, 0.72)";
+        const isWarn = b.hazardPhase === "warning";
+        const isDanger = b.hazardPhase === "danger";
+
+        // Soft warning / danger aura around periodic frost fracture
+        if (isWarn || isDanger) {
+          ctx.fillStyle = isDanger
+            ? `rgba(244, 63, 94, ${(0.22 + Math.sin(time * 16) * 0.1).toFixed(2)})`
+            : `rgba(251, 191, 36, ${(0.14 + Math.sin(time * 12) * 0.08).toFixed(2)})`;
+          this._roundRect(ctx, b.x - 5, b.y - (isDanger ? 14 : 6), b.w + 10, b.h + (isDanger ? 20 : 12), 6);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = isDanger
+          ? "rgba(251, 113, 133, 0.9)"
+          : isWarn || b.state === "shaking"
+            ? "rgba(254, 215, 110, 0.88)"
+            : b.isMoving
+              ? "rgba(125, 224, 250, 0.82)"
+              : "rgba(103, 224, 249, 0.72)";
         this._roundRect(ctx, b.x, b.y, b.w, b.h, 3);
         ctx.fill();
 
-        // Brushed steel side brackets (amber trim on moving hazard fractures)
+        // Brushed steel side brackets (amber/rose trim on hazard fractures)
         ctx.fillStyle = theme.metalDark;
         ctx.fillRect(b.x, b.y, 10, b.h);
         ctx.fillRect(b.x + b.w - 10, b.y, 10, b.h);
-        if (b.isMoving) {
-          ctx.fillStyle = b.state === "shaking" ? "#fb7185" : "#fbbf24";
+        if (b.isMoving || isWarn || isDanger) {
+          ctx.fillStyle = isDanger || b.state === "shaking" ? "#fb7185" : "#fbbf24";
           ctx.fillRect(b.x + 2, b.y + 4, 6, b.h - 8);
           ctx.fillRect(b.x + b.w - 8, b.y + 4, 6, b.h - 8);
         }
-        ctx.fillStyle = "#e0fbff";
+        ctx.fillStyle = isDanger ? "#ffe4e6" : "#e0fbff";
         ctx.fillRect(b.x + 10, b.y + 1, b.w - 20, 4);
 
+        // Erupting jagged crimson-rose frost spikes during danger phase!
+        if (isDanger) {
+          const spikeCount = Math.max(4, Math.floor((b.w - 20) / 16));
+          const sw = (b.w - 20) / spikeCount;
+          for (let k = 0; k < spikeCount; k++) {
+            const sx = b.x + 10 + k * sw;
+            ctx.beginPath();
+            ctx.moveTo(sx, b.y + 1);
+            ctx.lineTo(sx + sw * 0.5, b.y - 12 - Math.sin(time * 22 + k) * 2);
+            ctx.lineTo(sx + sw, b.y + 1);
+            ctx.closePath();
+            ctx.fillStyle = "#fb7185";
+            ctx.fill();
+            ctx.strokeStyle = "#fff1f2";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        // Countdown progress bar along bottom edge during warning / danger
+        if (isWarn || isDanger) {
+          const barFrac = Math.max(0, Math.min(1, b.hazardProgress || 0));
+          ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+          ctx.fillRect(b.x + 12, b.y + b.h - 6, b.w - 24, 3.5);
+          ctx.fillStyle = isDanger ? "#ffe4e6" : "#fef08a";
+          ctx.fillRect(b.x + 12, b.y + b.h - 6, (b.w - 24) * barFrac, 3.5);
+        }
+
         // Jagged crystalline fracture lines
-        ctx.strokeStyle = b.state === "shaking" ? "#991b1b" : "rgba(12, 74, 110, 0.68)";
-        ctx.lineWidth = b.state === "shaking" ? 2.4 : 1.4;
+        ctx.strokeStyle = isDanger || b.state === "shaking" ? "#881337" : "rgba(12, 74, 110, 0.68)";
+        ctx.lineWidth = isDanger || b.state === "shaking" ? 2.4 : 1.4;
         ctx.beginPath();
         ctx.moveTo(b.x + b.w * 0.28, b.y);
         ctx.lineTo(b.x + b.w * 0.35, b.y + b.h * 0.55);
@@ -1062,6 +1109,14 @@
           ctx.lineTo(b.x + b.w * 0.52, b.y + b.h - 2);
         }
         ctx.stroke();
+
+        // Compact floating status tag during warning / danger
+        if (isWarn || isDanger) {
+          ctx.font = "700 8px 'Cascadia Mono', Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = isDanger ? "#ffe4e6" : "#fef08a";
+          ctx.fillText(isDanger ? "! DANGER" : "WARN", b.x + b.w * 0.5, b.y - (isDanger ? 17 : 7));
+        }
 
         ctx.restore();
       }
@@ -1860,6 +1915,16 @@
 
       const tilt = Cryo.Physics.clamp(p.vx / 1400, -0.18, 0.18);
       ctx.rotate(tilt);
+
+      // Brief invulnerability flicker + shield ring after frost fracture penalty
+      if (p.invulnTimer > 0) {
+        ctx.globalAlpha = Math.sin(time * 28) > 0 ? 0.55 : 1;
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -19, 27, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Subtle rim glow around probe inside dark cryo vault
       const halo = ctx.createRadialGradient(0, -20, 4, 0, -20, 38);

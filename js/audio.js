@@ -241,6 +241,15 @@
       this._playTone(120, 0.09, "square", 0.06, 95, 0.07);
     }
 
+    playFrostHazard() {
+      this._playTone(320, 0.22, "sawtooth", 0.12, 85);
+      this._playTone(980, 0.14, "triangle", 0.09, 260, 0.015);
+    }
+
+    playFrostWarn() {
+      this._playTone(620, 0.08, "triangle", 0.04, 740);
+    }
+
     playCrack() {
       this._playTone(420, 0.07, "sawtooth", 0.06, 180);
       this._playTone(260, 0.09, "triangle", 0.07, 120, 0.03);

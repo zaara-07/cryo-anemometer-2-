@@ -646,7 +646,7 @@
       index: idx,
       level,
       platforms: (level.platforms || []).map((p) => Object.assign({}, p)),
-      brittles: (level.brittles || []).map((b) =>
+      brittles: (level.brittles || []).map((b, idx) =>
         Object.assign({}, b, {
           x: b.isMoving ? b.startX : b.x,
           y: b.isMoving ? b.startY : b.y,
@@ -655,7 +655,14 @@
           kind: "brittle",
           isBrittle: true,
           state: "intact",
-          timer: 0
+          timer: 0,
+          periodicDanger: b.periodicDanger !== false,
+          dangerPeriod: b.dangerPeriod || (b.isMoving ? 6.0 : 6.8),
+          dangerWarn: b.dangerWarn || 1.25,
+          dangerDur: b.dangerDur || 1.55,
+          dangerOffset: b.dangerOffset !== undefined ? b.dangerOffset : idx * 1.9,
+          hazardPhase: "safe",
+          hazardProgress: 0
         })
       ),
       mists: (level.mists || []).map((m) =>

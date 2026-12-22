@@ -337,7 +337,8 @@
 
   /**
    * Updates brittle cryo-glass bridges & moving frost fractures
-   * (smooth glide along track + intact -> shaking -> broken -> respawn).
+   * (smooth glide along track + periodic safe -> warning -> danger cycle
+   *  + standing crack -> break -> respawn).
    */
   function updateBrittlePlatforms(levelState, dt, callbacks, time) {
     const cfg = Cryo.Config.BRITTLE;
@@ -357,11 +358,42 @@
         b.dy = b.y - prevY;
       }
 
+      // Periodic hazard cycle (safe -> warning -> danger)
+      const prevHazard = b.hazardPhase || "safe";
+      if (b.state === "broken" || b.periodicDanger === false) {
+        b.hazardPhase = "safe";
+        b.hazardProgress = 0;
+      } else {
+        const cyclePeriod = b.dangerPeriod || 6.4;
+        const warnDur = b.dangerWarn || 1.25;
+        const dangerDur = b.dangerDur || 1.65;
+        const safeDur = Math.max(1.2, cyclePeriod - warnDur - dangerDur);
+        const offset = b.dangerOffset || 0;
+        const p = (((tNow + offset) % cyclePeriod) + cyclePeriod) % cyclePeriod;
+
+        if (p < safeDur) {
+          b.hazardPhase = "safe";
+          b.hazardProgress = 0;
+        } else if (p < safeDur + warnDur) {
+          b.hazardPhase = "warning";
+          b.hazardProgress = (p - safeDur) / warnDur;
+        } else {
+          b.hazardPhase = "danger";
+          b.hazardProgress = 1 - (p - safeDur - warnDur) / dangerDur;
+        }
+      }
+
+      if (b.hazardPhase !== prevHazard && b.hazardPhase === "warning" && callbacks && callbacks.onBrittleWarn) {
+        callbacks.onBrittleWarn(b);
+      }
+
       if (b.state === "shaking") {
         b.timer -= dt;
         if (b.timer <= 0) {
           b.state = "broken";
           b.timer = cfg.RESPAWN_TIME;
+          b.hazardPhase = "safe";
+          b.hazardProgress = 0;
           if (callbacks && callbacks.onBrittleBreak) callbacks.onBrittleBreak(b);
         }
       } else if (b.state === "broken") {
@@ -636,6 +668,26 @@
 
     if (player.grounded && Math.abs(player.vx) > 20) {
       player.walkPhase += Math.abs(player.vx) * dt * 0.06;
+    }
+
+    player.invulnTimer = Math.max(0, (player.invulnTimer || 0) - dt);
+
+    // Check periodic dangerous brittle frost fractures (knockback + penalty, keeps puzzle playable!)
+    if (player.invulnTimer <= 0) {
+      for (let i = 0; i < levelState.brittles.length; i++) {
+        const b = levelState.brittles[i];
+        if (b.state === "broken" || b.hazardPhase !== "danger") continue;
+        const dangerBox = {
+          x: b.x + 4,
+          y: b.y - 10,
+          w: Math.max(8, b.w - 8),
+          h: b.h + 12
+        };
+        if (aabbOverlap(player, dangerBox)) {
+          if (callbacks && callbacks.onFrostHazard) callbacks.onFrostHazard(b);
+          break;
+        }
+      }
     }
 
     for (let i = 0; i < levelState.hazards.length; i++) {
