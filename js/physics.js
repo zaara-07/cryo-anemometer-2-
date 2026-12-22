@@ -336,12 +336,27 @@
   }
 
   /**
-   * Updates brittle cryo-glass bridges (intact -> shaking -> broken -> respawn).
+   * Updates brittle cryo-glass bridges & moving frost fractures
+   * (smooth glide along track + intact -> shaking -> broken -> respawn).
    */
-  function updateBrittlePlatforms(levelState, dt, callbacks) {
+  function updateBrittlePlatforms(levelState, dt, callbacks, time) {
     const cfg = Cryo.Config.BRITTLE;
+    const tNow = time || 0;
     for (let i = 0; i < levelState.brittles.length; i++) {
       const b = levelState.brittles[i];
+
+      // Continuous movement for moving brittle frost fractures
+      if (b.isMoving) {
+        const prevX = b.x;
+        const prevY = b.y;
+        const omega = (Math.PI * 2) / (b.period || 4.8);
+        const phase = (Math.sin(tNow * omega + (b.offset || 0)) + 1) * 0.5;
+        b.x = b.startX + (b.endX - b.startX) * phase;
+        b.y = b.startY + (b.endY - b.startY) * phase;
+        b.dx = b.x - prevX;
+        b.dy = b.y - prevY;
+      }
+
       if (b.state === "shaking") {
         b.timer -= dt;
         if (b.timer <= 0) {
@@ -581,7 +596,7 @@
         player.vy = 0;
         player.grounded = true;
         player.onIce = s.kind === "ice" || s.kind === "brittle" || s.kind === "mist";
-        if (s.isMover) player.standingMover = s;
+        if (s.isMover || s.isMoving) player.standingMover = s;
         if (s.isBrittle && s.state === "intact") {
           s.state = "shaking";
           s.timer = Cryo.Config.BRITTLE.SHAKE_TIME;

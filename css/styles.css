@@ -238,8 +238,8 @@ body {
 }
 
 .tg-card {
-  min-width: 98px;
-  padding: 5px 8px;
+  min-width: 82px;
+  padding: 4px 7px;
   border-radius: 9px;
   background: rgba(5, 16, 28, 0.8);
   border: 1px solid rgba(103, 232, 249, 0.28);

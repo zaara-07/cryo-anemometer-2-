@@ -360,8 +360,9 @@
         { x: 2740, y: 490, w: 520, h: 590, kind: "rock" }
       ],
       brittles: [
+        // Moving brittle frost fracture crossing the central chasm
         { x: 1120, y: 580, w: 115, h: 24 },
-        { x: 2380, y: 580, w: 120, h: 24 }
+        { isMoving: true, startX: 2340, startY: 600, endX: 2480, endY: 540, w: 116, h: 24, period: 4.5, offset: 0.4 }
       ],
       mists: [
         // Freeze with Cryo-Pulse (E)!
@@ -453,7 +454,7 @@
       ],
       brittles: [
         { x: 870, y: 1020, w: 120, h: 24 },
-        { x: 2100, y: 500, w: 120, h: 24 }
+        { isMoving: true, startX: 2050, startY: 510, endX: 2220, endY: 455, w: 116, h: 24, period: 4.7, offset: 1.0 }
       ],
       mists: [
         { x: 400, y: 1120, w: 125, h: 24 },
@@ -516,6 +517,114 @@
         { x: 1210, y: 920, text: "SWIRL WITH SAIL" }
       ],
       gate: { x: 2790, y: 380 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 6 — Conduit Labyrinth (Larger Vault, 6 Towers, Moving Fractures)
+       Interconnected airflow chain across six towers & three valves with
+       moving brittle frost fractures as environmental hazards.
+       ---------------------------------------------------------------------- */
+    {
+      id: 6,
+      code: "SECTOR 06",
+      name: "Conduit Labyrinth",
+      description: "Master a massive 6-tower interconnected vault while crossing moving brittle frost fractures.",
+      theme: "aurora",
+      width: 3680,
+      height: 1560,
+      parTime: 118,
+      baseWind: { x: 40, y: -12 },
+      spawn: { x: 110, y: 1220 },
+      platforms: [
+        // Vault entry deck & outer containment walls
+        { x: 0, y: 1280, w: 380, h: 300, kind: "rock" },
+        { x: 0, y: 0, w: 46, h: 1560, kind: "rock" },
+        { x: 3634, y: 0, w: 46, h: 1560, kind: "rock" },
+        // Tower F-01 deck
+        { x: 610, y: 1170, w: 300, h: 410, kind: "rock" },
+        // Tower F-02 mid-west platform
+        { x: 1090, y: 840, w: 300, h: 42, kind: "ice", oneWay: true },
+        // Central Junction (Tower F-03 + Valve 6A)
+        { x: 1740, y: 820, w: 340, h: 48, kind: "rock" },
+        // Safety lower floor beneath central shaft
+        { x: 1620, y: 1320, w: 540, h: 260, kind: "rock" },
+        // Upper West Tower F-04 (+ Valve 6B)
+        { x: 680, y: 500, w: 360, h: 44, kind: "rock" },
+        // Upper East Tower F-05 (+ Valve 6C)
+        { x: 2180, y: 480, w: 380, h: 46, kind: "rock" },
+        // Optional high cryo-core balcony above F-05
+        { x: 2310, y: 290, w: 120, h: 22, kind: "ice", oneWay: true },
+        // Final Spire (Tower F-06 + Airlock Gate)
+        { x: 2860, y: 540, w: 820, h: 1040, kind: "rock" }
+      ],
+      brittles: [
+        // 5 Moving Brittle Frost Fractures across chasms & cooling shafts!
+        { isMoving: true, startX: 405, startY: 1240, endX: 495, endY: 1175, w: 112, h: 24, period: 4.4, offset: 0 },
+        { isMoving: true, startX: 1460, startY: 885, endX: 1620, endY: 805, w: 110, h: 24, period: 4.6, offset: 0.9 },
+        { isMoving: true, startX: 1030, startY: 515, endX: 1190, endY: 460, w: 106, h: 24, period: 4.2, offset: 1.5 },
+        { isMoving: true, startX: 1750, startY: 490, endX: 2020, endY: 440, w: 112, h: 24, period: 4.9, offset: 0.4 },
+        { isMoving: true, startX: 2620, startY: 565, endX: 2770, endY: 495, w: 108, h: 24, period: 4.3, offset: 2.1 }
+      ],
+      mists: [
+        { x: 1490, y: 1160, w: 135, h: 24 },
+        { x: 2645, y: 405, w: 130, h: 24 }
+      ],
+      movers: [
+        { startX: 1430, startY: 660, endX: 1660, endY: 580, w: 108, h: 22, period: 5.0, offset: 0.6, kind: "ice" }
+      ],
+      hazards: [
+        { x: 645, y: 1148, w: 68, h: 22, dir: "up" },
+        { x: 1840, y: 1298, w: 92, h: 22, dir: "up" },
+        { x: 1995, y: 798, w: 68, h: 22, dir: "up" },
+        { x: 2945, y: 518, w: 72, h: 22, dir: "up" }
+      ],
+      windZones: [
+        // Central swirling superconducting vortex connecting West & East wings!
+        { shape: "vortex", cx: 1360, cy: 520, r: 280, power: 460, spin: 1, pull: 85, label: "LABYRINTH EYE" },
+        // DUCT A — powered by F-01
+        { x: 910, y: 740, w: 195, h: 490, vx: 60, vy: -610, rotorId: "r1", mode: "steady", label: "DUCT A" },
+        // CROSS SHAFT — powered by F-02, upstream from F-01
+        { x: 1390, y: 740, w: 365, h: 195, vx: 310, vy: -110, rotorId: "r2", sourceRotorId: "r1", mode: "steady", label: "CROSS SHAFT" },
+        // CENTRAL LIFT — powered by F-03 + Valve 6A, upstream from F-02
+        { x: 1990, y: 340, w: 200, h: 500, vx: 0, vy: -600, altVx: 55, altVy: -720, switchId: "v6a", switchBehavior: "invert", rotorId: "r3", sourceRotorId: "r2", mode: "steady", label: "CENTRAL LIFT" },
+        // UPPER CONDUIT — powered by F-04 + Valve 6B, upstream from F-03
+        { x: 1040, y: 260, w: 710, h: 185, vx: 320, vy: -110, altVx: 360, altVy: -150, switchId: "v6b", switchBehavior: "invert", rotorId: "r4", sourceRotorId: "r3", mode: "pulse", period: 5.0, duty: 0.66, label: "UPPER CONDUIT" },
+        // VORTEX FEED — powered by F-05 + Valve 6C, upstream from F-04
+        { x: 2560, y: 310, w: 245, h: 390, vx: 210, vy: -580, altVx: 240, altVy: -690, switchId: "v6c", switchBehavior: "invert", rotorId: "r5", sourceRotorId: "r4", mode: "steady", label: "VORTEX FEED" },
+        // EXIT JET — powered by F-06, upstream from F-05
+        { x: 3220, y: 320, w: 240, h: 220, vx: 290, vy: -120, rotorId: "r6", sourceRotorId: "r5", mode: "steady", label: "EXIT JET" }
+      ],
+      switches: [
+        { id: "v6a", x: 1805, y: 820, label: "VALVE 6A" },
+        { id: "v6b", x: 750, y: 500, label: "VALVE 6B" },
+        { id: "v6c", x: 2260, y: 480, label: "VALVE 6C" }
+      ],
+      relays: [
+        { id: "r1", x: 760, y: 1170, label: "F-01", targetAngle: 15, startAngle: 150, targetMs: 24.0 },
+        { id: "r2", x: 1240, y: 840, label: "F-02", targetAngle: 75, startAngle: 225, targetMs: 13.0 },
+        { id: "r3", x: 1920, y: 820, label: "F-03", targetAngle: 330, startAngle: 165, targetMs: 24.0 },
+        { id: "r4", x: 860, y: 500, label: "F-04", targetAngle: 45, startAngle: 200, targetMs: 13.5 },
+        { id: "r5", x: 2370, y: 480, label: "F-05", targetAngle: 285, startAngle: 110, targetMs: 24.5 },
+        { id: "r6", x: 3140, y: 540, label: "F-06", targetAngle: 60, startAngle: 210, targetMs: 12.5 }
+      ],
+      cores: [
+        { id: "c1", x: 760, y: 980 },
+        { id: "c2", x: 1360, y: 410 },
+        { id: "c3", x: 2370, y: 240 }
+      ],
+      checkpoints: [
+        { x: 760, y: 1170 },
+        { x: 1240, y: 840 },
+        { x: 1920, y: 820 },
+        { x: 860, y: 500 },
+        { x: 2370, y: 480 }
+      ],
+      signs: [
+        { x: 270, y: 1280, text: "MOVING FROST FRACTURES" },
+        { x: 1895, y: 820, text: "CHAIN ALL 6 TOWERS" },
+        { x: 3040, y: 540, text: "FINAL CONDUIT LOCK" }
+      ],
+      gate: { x: 3530, y: 540 }
     }
   ];
 
@@ -534,6 +643,10 @@
       platforms: (level.platforms || []).map((p) => Object.assign({}, p)),
       brittles: (level.brittles || []).map((b) =>
         Object.assign({}, b, {
+          x: b.isMoving ? b.startX : b.x,
+          y: b.isMoving ? b.startY : b.y,
+          dx: 0,
+          dy: 0,
           kind: "brittle",
           isBrittle: true,
           state: "intact",

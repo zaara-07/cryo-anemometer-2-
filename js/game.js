@@ -1113,6 +1113,7 @@
       if (this.state !== Cryo.Config.STATE.PLAYING) {
         // Keep ambient world breathing on title/overlays
         Cryo.Physics.updateMovingPlatforms(this.levelState, this.worldTime);
+        Cryo.Physics.updateBrittlePlatforms(this.levelState, dt, null, this.worldTime);
         for (let i = 0; i < this.levelState.relays.length; i++) {
           this.levelState.relays[i].rotorAngle += 2.6 * dt;
         }
@@ -1131,17 +1132,22 @@
 
       Cryo.Controls.sampleStep();
       Cryo.Physics.updateMovingPlatforms(this.levelState, this.worldTime);
-      Cryo.Physics.updateBrittlePlatforms(this.levelState, dt, {
-        onBrittleBreak: (b) => {
-          Cryo.Audio.playCrack();
-          Cryo.Particles.spawnBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, 14, {
-            color: "#bae6fd",
-            minSpeed: 40,
-            maxSpeed: 160,
-            gravity: 340
-          });
-        }
-      });
+      Cryo.Physics.updateBrittlePlatforms(
+        this.levelState,
+        dt,
+        {
+          onBrittleBreak: (b) => {
+            Cryo.Audio.playCrack();
+            Cryo.Particles.spawnBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, 14, {
+              color: "#bae6fd",
+              minSpeed: 40,
+              maxSpeed: 160,
+              gravity: 340
+            });
+          }
+        },
+        this.worldTime
+      );
       Cryo.Physics.updateMistPlatforms(this.levelState, dt);
 
       Cryo.Physics.updatePlayer(this.player, this.levelState, Cryo.Controls, dt, this.worldTime, {

@@ -890,12 +890,32 @@
         ctx.restore();
       }
 
-      // Brittle Cryo-Glass Containment Bridges
+      // Brittle Cryo-Glass Containment Bridges & Moving Frost Fractures
       for (let i = 0; i < levelState.brittles.length; i++) {
         const b = levelState.brittles[i];
+
+        // Draw subtle dashed hazard rail for moving brittle fractures
+        if (b.isMoving) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.34)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(b.startX + b.w * 0.5, b.startY + b.h * 0.5);
+          ctx.lineTo(b.endX + b.w * 0.5, b.endY + b.h * 0.5);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "rgba(251, 191, 36, 0.55)";
+          ctx.beginPath();
+          ctx.arc(b.startX + b.w * 0.5, b.startY + b.h * 0.5, 3.5, 0, Math.PI * 2);
+          ctx.arc(b.endX + b.w * 0.5, b.endY + b.h * 0.5, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
         ctx.save();
         if (b.state === "broken") {
-          ctx.strokeStyle = "rgba(103, 232, 249, 0.32)";
+          ctx.strokeStyle = b.isMoving ? "rgba(251, 191, 36, 0.4)" : "rgba(103, 232, 249, 0.32)";
           ctx.lineWidth = 1.5;
           ctx.setLineDash([5, 6]);
           ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
@@ -903,23 +923,32 @@
           ctx.restore();
           continue;
         }
-        const jitter = b.state === "shaking" ? (Math.random() - 0.5) * 4 : 0;
-        ctx.translate(jitter, b.state === "shaking" ? (Math.random() - 0.5) * 2 : 0);
+        const jitter = b.state === "shaking" ? (Math.random() - 0.5) * 4.5 : 0;
+        ctx.translate(jitter, b.state === "shaking" ? (Math.random() - 0.5) * 2.5 : 0);
 
-        ctx.fillStyle = b.state === "shaking" ? "rgba(186, 238, 255, 0.9)" : "rgba(103, 224, 249, 0.72)";
+        ctx.fillStyle = b.state === "shaking"
+          ? "rgba(254, 240, 138, 0.88)"
+          : b.isMoving
+            ? "rgba(125, 224, 250, 0.82)"
+            : "rgba(103, 224, 249, 0.72)";
         this._roundRect(ctx, b.x, b.y, b.w, b.h, 3);
         ctx.fill();
 
-        // Brushed steel side brackets
+        // Brushed steel side brackets (amber trim on moving hazard fractures)
         ctx.fillStyle = theme.metalDark;
         ctx.fillRect(b.x, b.y, 10, b.h);
         ctx.fillRect(b.x + b.w - 10, b.y, 10, b.h);
+        if (b.isMoving) {
+          ctx.fillStyle = b.state === "shaking" ? "#fb7185" : "#fbbf24";
+          ctx.fillRect(b.x + 2, b.y + 4, 6, b.h - 8);
+          ctx.fillRect(b.x + b.w - 8, b.y + 4, 6, b.h - 8);
+        }
         ctx.fillStyle = "#e0fbff";
         ctx.fillRect(b.x + 10, b.y + 1, b.w - 20, 4);
 
-        // Fracture lines
-        ctx.strokeStyle = b.state === "shaking" ? "#082f49" : "rgba(12, 74, 110, 0.62)";
-        ctx.lineWidth = b.state === "shaking" ? 2.2 : 1.3;
+        // Jagged crystalline fracture lines
+        ctx.strokeStyle = b.state === "shaking" ? "#991b1b" : "rgba(12, 74, 110, 0.68)";
+        ctx.lineWidth = b.state === "shaking" ? 2.4 : 1.4;
         ctx.beginPath();
         ctx.moveTo(b.x + b.w * 0.28, b.y);
         ctx.lineTo(b.x + b.w * 0.35, b.y + b.h * 0.55);
@@ -927,6 +956,10 @@
         ctx.moveTo(b.x + b.w * 0.66, b.y);
         ctx.lineTo(b.x + b.w * 0.58, b.y + b.h * 0.6);
         ctx.lineTo(b.x + b.w * 0.7, b.y + b.h);
+        if (b.isMoving) {
+          ctx.moveTo(b.x + b.w * 0.45, b.y + 2);
+          ctx.lineTo(b.x + b.w * 0.52, b.y + b.h - 2);
+        }
         ctx.stroke();
 
         ctx.restore();
