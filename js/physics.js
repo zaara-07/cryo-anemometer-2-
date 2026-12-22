@@ -747,6 +747,23 @@
       rawMs = (relay.baseMs || 18.0) * af.speedMult + localBoost * 0.35;
     }
 
+    // Apply directed multi-tower network links (one rotor influences multiple towers!)
+    let networkDelta = 0;
+    if (levelState && levelState.networkLinks && levelState.networkLinks.length > 0) {
+      for (let i = 0; i < levelState.networkLinks.length; i++) {
+        const link = levelState.networkLinks[i];
+        if (link.to !== relay.id) continue;
+        const srcRotor = findRotor(levelState, link.from);
+        if (!srcRotor) continue;
+        const srcAf = computeRotorAirflow(srcRotor);
+        // Smooth influence: 0 when src misaligned at floor (0.35), 1.0 when aligned (1.0)
+        const srcFactor = clamp((srcAf.speedMult - 0.35) / 0.65, 0, 1.25);
+        networkDelta += link.gain * srcFactor;
+      }
+    }
+
+    rawMs += networkDelta;
+
     const targetMs = relay.targetMs !== undefined ? relay.targetMs : Math.round(optimalMs * 0.9 * 2) / 2;
     const maxMs = Math.max(24, Math.ceil((targetMs * 1.38) / 2) * 2);
 
@@ -760,7 +777,8 @@
       targetMs,
       maxMs,
       aligned: af.aligned,
-      speedMult: af.speedMult
+      speedMult: af.speedMult,
+      networkDelta
     };
   }
 

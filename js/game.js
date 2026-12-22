@@ -680,13 +680,16 @@
         // Spinning manually builds calibration progress immediately!
         const spinBoost = Math.abs(deltaRad) * (r.aligned ? 0.22 : 0.11);
         r.progress = Math.min(1, r.progress + spinBoost);
+        // Include live outgoing network link count in feedback pill
+        const outLinks = (this.levelState.networkLinks || []).filter((l) => l.from === r.id);
+        const linkNote = outLinks.length > 0 ? ` · ${outLinks.length} LINK${outLinks.length > 1 ? "S" : ""}` : "";
         r.feedbackText = r.aligned
-          ? `${Math.round(r.angleDeg)}° · ${flowPct}% MAX`
-          : `${Math.round(r.angleDeg)}° · ${flowPct}% FLOW`;
+          ? `${Math.round(r.angleDeg)}° · ${flowPct}% MAX${linkNote}`
+          : `${Math.round(r.angleDeg)}° · ${flowPct}% FLOW${linkNote}`;
         this._recordInteraction(
           `ROTOR ${r.label}`,
           `${Math.round(r.angleDeg)}°`,
-          r.aligned ? `ALIGNED · ${flowPct}%` : `FLOW ${flowPct}%`,
+          r.aligned ? `ALIGNED · ${flowPct}%${linkNote}` : `FLOW ${flowPct}%${linkNote}`,
           r.aligned ? "#5eead4" : "#67e8f9"
         );
         if (r.progress >= 1) {

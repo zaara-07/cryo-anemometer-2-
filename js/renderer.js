@@ -94,6 +94,7 @@
       this._drawSwitches(ctx, levelState, theme, time);
       this._drawGate(ctx, levelState, theme, time);
       this._drawRelays(ctx, levelState, player, theme, time);
+      this._drawNetworkLinks(ctx, levelState, time);
       this._drawCores(ctx, levelState, theme, time);
       this._drawPennant(ctx, player, theme);
       this._drawPlayer(ctx, player, theme, time);
@@ -1778,6 +1779,68 @@
 
         ctx.restore();
       }
+    }
+
+    _drawNetworkLinks(ctx, levelState, time) {
+      const links = levelState.networkLinks;
+      if (!links || links.length === 0) return;
+
+      ctx.save();
+      for (let i = 0; i < links.length; i++) {
+        const link = links[i];
+        const fromR = Cryo.Physics.findRotor(levelState, link.from);
+        const toR = Cryo.Physics.findRotor(levelState, link.to);
+        if (!fromR || !toR) continue;
+
+        const x1 = fromR.x;
+        const y1 = fromR.y - 74;
+        const x2 = toR.x;
+        const y2 = toR.y - 74;
+        const isPos = link.gain >= 0;
+        const focus = fromR.hovered || fromR.dragging || fromR.feedbackTimer > 0 || toR.hovered;
+
+        // Gentle curved conduit arc so bi-directional routes never overlap!
+        const mx = (x1 + x2) * 0.5;
+        const my = (y1 + y2) * 0.5;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy) || 1;
+        const curve = isPos ? -46 : 52;
+        const cx = mx + (-dy / dist) * curve;
+        const cy = my + (dx / dist) * curve;
+
+        ctx.strokeStyle = isPos
+          ? (focus ? "rgba(94, 234, 212, 0.92)" : "rgba(56, 216, 255, 0.34)")
+          : (focus ? "rgba(251, 191, 36, 0.94)" : "rgba(251, 146, 60, 0.32)");
+        ctx.lineWidth = focus ? 3.0 : 1.7;
+        ctx.setLineDash([8, 8]);
+        const af = Cryo.Physics.computeRotorAirflow(fromR);
+        ctx.lineDashOffset = -time * (isPos ? 24 + af.speedMult * 36 : -(22 + af.speedMult * 26));
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Midpoint flow-delta badge showing exact coupling gain (+4.5 / -2.5)
+        const bx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+        const by = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+        if (focus || (fromR.aligned && !fromR.completed)) {
+          const text = `${link.label || (isPos ? `+${link.gain}` : `${link.gain}`)} m/s`;
+          ctx.font = "700 9px 'Cascadia Mono', Consolas, monospace";
+          const bw = ctx.measureText(text).width + 10;
+          ctx.fillStyle = "rgba(5, 18, 32, 0.92)";
+          ctx.strokeStyle = isPos ? "#5eead4" : "#fbbf24";
+          ctx.lineWidth = 1.2;
+          this._roundRect(ctx, bx - bw * 0.5, by - 9, bw, 17, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = isPos ? "#99f6e4" : "#fde68a";
+          ctx.fillText(text, bx, by + 3);
+        }
+      }
+      ctx.restore();
     }
 
     _drawCores(ctx, levelState, theme, time) {

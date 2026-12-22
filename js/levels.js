@@ -635,6 +635,103 @@
         { x: 3040, y: 540, text: "FINAL CONDUIT LOCK" }
       ],
       gate: { x: 3530, y: 540 }
+    },
+
+    /* ----------------------------------------------------------------------
+       LEVEL 7 — Crossflow Matrix (4-Tower Multi-Route Coupled Network Puzzle)
+       Each rotor adjustment simultaneously boosts or diverts connected towers.
+       ---------------------------------------------------------------------- */
+    {
+      id: 7,
+      code: "SECTOR 07",
+      name: "Crossflow Matrix",
+      description: "Four coupled towers share multiple airflow routes. Rotating one rotor shifts connected gauges together.",
+      theme: "twilight",
+      empConfig: { interval: 14.0, warningTime: 3.0, lockDuration: 4.8 },
+      width: 2360,
+      height: 1040,
+      parTime: 96,
+      timeLimit: 210,
+      baseWind: { x: 25, y: 0 },
+      spawn: { x: 95, y: 680 },
+      platforms: [
+        // Entry platform
+        { x: 0, y: 740, w: 300, h: 320, kind: "rock" },
+        // Outer containment walls
+        { x: 0, y: 0, w: 40, h: 1040, kind: "rock" },
+        { x: 2320, y: 0, w: 40, h: 1040, kind: "rock" },
+        // M-01 West Intake deck
+        { x: 340, y: 660, w: 280, h: 400, kind: "rock" },
+        // M-02 North Splitter catwalk
+        { x: 940, y: 390, w: 340, h: 40, kind: "ice", oneWay: true },
+        // M-03 South Condenser deck
+        { x: 940, y: 760, w: 340, h: 300, kind: "rock" },
+        // M-04 East Output & Vault Airlock deck
+        { x: 1580, y: 580, w: 780, h: 480, kind: "rock" }
+      ],
+      brittles: [
+        { isMoving: true, startX: 660, startY: 500, endX: 800, endY: 425, w: 108, h: 24, period: 4.5, offset: 0, dangerOffset: 0.4 },
+        { isMoving: true, startX: 1320, startY: 660, endX: 1455, endY: 590, w: 108, h: 24, period: 4.8, offset: 1.2, dangerOffset: 3.1 }
+      ],
+      mists: [
+        { x: 1350, y: 400, w: 130, h: 24 }
+      ],
+      movers: [],
+      hazards: [
+        { x: 410, y: 638, w: 58, h: 22, dir: "up" },
+        { x: 1665, y: 558, w: 68, h: 22, dir: "up" }
+      ],
+      // Directed multi-tower coupling graph: one rotor affects multiple towers!
+      networkLinks: [
+        { from: "r1", to: "r2", gain: 4.5, label: "+4.5" },
+        { from: "r1", to: "r3", gain: 3.5, label: "+3.5" },
+        { from: "r2", to: "r4", gain: 5.0, label: "+5.0" },
+        { from: "r2", to: "r3", gain: -2.5, label: "-2.5" },
+        { from: "r3", to: "r4", gain: 4.5, label: "+4.5" },
+        { from: "r3", to: "r1", gain: 2.5, label: "+2.5" },
+        { from: "r4", to: "r2", gain: 2.0, label: "+2.0" }
+      ],
+      windZones: [
+        // North Intake Route (M-01 -> M-02)
+        { x: 600, y: 330, w: 340, h: 310, vx: 210, vy: -520, rotorId: "r1", mode: "steady", label: "NORTH ROUTE" },
+        // South Intake Route (M-01 -> M-03)
+        { x: 620, y: 600, w: 320, h: 170, vx: 290, vy: -60, sourceRotorId: "r1", mode: "steady", label: "SOUTH ROUTE" },
+        // Center Cross-Link Shaft (M-03 <-> M-02)
+        { x: 1050, y: 400, w: 150, h: 360, vx: 0, vy: -560, altVx: 0, altVy: -700, switchId: "v7b", switchBehavior: "invert", rotorId: "r3", mode: "steady", label: "CENTER CROSS" },
+        // East Upper Output (M-02 -> M-04)
+        { x: 1270, y: 320, w: 320, h: 260, vx: 310, vy: -90, altVx: 360, altVy: -110, switchId: "v7a", switchBehavior: "invert", rotorId: "r2", mode: "steady", label: "EAST UPPER" },
+        // East Lower Output (M-03 -> M-04)
+        { x: 1280, y: 530, w: 300, h: 240, vx: 260, vy: -540, sourceRotorId: "r3", mode: "steady", label: "EAST LOWER" },
+        // Final Exit Jet (M-04 -> Airlock)
+        { x: 1870, y: 380, w: 260, h: 200, vx: 280, vy: -100, rotorId: "r4", mode: "steady", label: "EXIT JET" }
+      ],
+      switches: [
+        { id: "v7a", x: 1010, y: 390, label: "VALVE 7A" },
+        { id: "v7b", x: 1010, y: 760, label: "VALVE 7B" }
+      ],
+      relays: [
+        { id: "r1", x: 480, y: 660, label: "M-01", targetAngle: 30, startAngle: 175, targetMs: 26.5 },
+        { id: "r2", x: 1120, y: 390, label: "M-02", targetAngle: 90, startAngle: 235, targetMs: 19.5 },
+        { id: "r3", x: 1120, y: 760, label: "M-03", targetAngle: 330, startAngle: 150, targetMs: 25.0 },
+        { id: "r4", x: 1790, y: 580, label: "M-04", targetAngle: 60, startAngle: 210, targetMs: 21.0 }
+      ],
+      cores: [
+        { id: "c1", x: 770, y: 340 },
+        { id: "c2", x: 1120, y: 580 },
+        { id: "c3", x: 1790, y: 340 }
+      ],
+      checkpoints: [
+        { x: 480, y: 660 },
+        { x: 1120, y: 390 },
+        { x: 1120, y: 760 },
+        { x: 1790, y: 580 }
+      ],
+      signs: [
+        { x: 205, y: 740, text: "4-TOWER COUPLED MATRIX" },
+        { x: 1120, y: 390, text: "M-02 DIVERTS M-03 (-2.5)" },
+        { x: 1120, y: 760, text: "M-03 FEEDS M-01 & M-04" }
+      ],
+      gate: { x: 2210, y: 580 }
     }
   ];
 
@@ -705,6 +802,7 @@
       ),
       switchStates,
       valveAngles: {},
+      networkLinks: (level.networkLinks || []).map((l) => Object.assign({}, l)),
       relays: (level.relays || []).map((r, i) => {
         const target = r.targetAngle !== undefined ? r.targetAngle : (i * 90 + 45) % 360;
         const startDeg = r.startAngle !== undefined ? r.startAngle : (target + 135) % 360;
